@@ -111,7 +111,7 @@
       <div class="section-head"><span class="step-index">03</span><div><h2 id="norm-titulo">Practica normalización</h2><p>La pestaña <b>Normalización</b> tiene su propio ejercicio. No convierte automáticamente el diagrama anterior.</p></div></div>
       <div class="norm-grid">
         <div class="guide-card norm-input"><span class="action-tag">Datos para introducir</span><h3>Apariciones de canciones</h3><dl><dt>Atributos</dt><dd><code>idPlaylist, idCancion, nombrePlaylist</code></dd><dt>Dependencias funcionales</dt><dd><code>idPlaylist -&gt; nombrePlaylist</code></dd></dl></div>
-        <div class="guide-card"><h3>Comprueba tu razonamiento</h3><p>Rellena la clave candidata, la forma normal y la descomposición. Cambia a <b>Verificar</b> para comprobar, <b>Pistas</b> para recibir orientación o <b>Automático</b> para ver el análisis.</p>
+        <div class="guide-card"><h3>Comprueba tu razonamiento</h3><p>Rellena la clave candidata, la forma normal y la descomposición. Cambia a <b>Verificar</b> para comprobar, <b>Pistas</b> para recibir orientación o <b>Automático</b> para ver el análisis. Si un ejercicio es muy grande, el cálculo automático puede detenerse sin bloquear la página. La calculadora de cierre sigue disponible.</p>
           <details class="guide-details solution"><summary>Ver solución rápida <span aria-hidden="true">+</span></summary><p>La clave candidata es <code>idPlaylist, idCancion</code>. Si los valores son atómicos, está en <b>1FN</b> y no en 2FN: <code>nombrePlaylist</code> depende solo de una parte de la clave.</p><p>Separa <code>PLAYLIST(idPlaylist, nombrePlaylist)</code> y <code>CONTIENE(idPlaylist, idCancion)</code>.</p></details>
         </div>
       </div>
