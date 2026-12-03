@@ -18,13 +18,30 @@
   const a=S.rel.arrows.find(z=>z.id==q.dataset.id),o=a&&geo(a);if(!o)return;const e=raw(a);if(!e.f&&!e.t)return;
   q.querySelectorAll('path[stroke-width="1.8"]').forEach(p=>p.remove());
   if(e.f)endSym(q,o.sx,o.sy,o.sd,e.f[0],e.f[1]);if(e.t)endSym(q,o.ex,o.ey,o.ed,e.t[0],e.t[1])});
- /* Un clic en la flecha ofrece las cuatro opciones del extremo más cercano al clic. Fuera del modo Práctica, el otro extremo se rellena con FK (0,N) y PK (1,1) si aún no estaba */
- function arrowMenu(t,x,y){const a=S.rel.arrows.find(z=>z.id==t.dataset.id),o=a&&geo(a);if(!o)return;
-  const r=document.getElementById('cv').getBoundingClientRect(),px=x-r.left,py=y-r.top,s=Math.hypot(px-o.sx,py-o.sy)<=Math.hypot(px-o.ex,py-o.ey)?'f':'t';
-  const cur=raw(a),base=prac()?cur:{f:cur.f||['0','N'],t:cur.t||['1','1']},it=PR.map(([mn,c,nm])=>[(cur[s]&&cur[s][0]==mn&&cur[s][1]==c?'✓ ':'')+'('+mn+','+extremo(c)+') · '+nm,()=>{
-   const n={f:s=='f'?[mn,c]:base.f,t:s=='t'?[mn,c]:base.t};a.fm=n.f?n.f[0]:null;a.fc=n.f?n.f[1]:null;a.tm=n.t?n.t[0]:null;a.tc=n.t?n.t[1]:null;
-   a.ty=n.f&&n.t?(n.f[1]=='1'&&n.t[1]=='1'?'11':n.f[1]!='1'&&n.t[1]!='1'?'NM':'1N'):null;draw()}]);
-  it.push(['Eliminar flecha',()=>deleteElement('arrow',a.id),1]);menu(x,y,it)}
+ /* Ofrecer ambos extremos siempre: no depende de la posición, el zoom ni el giro de la flecha. */
+ function arrowMenu(t,x,y){
+  const a=S.rel.arrows.find(z=>z.id==t.dataset.id),o=a&&geo(a);if(!o)return;
+  const cur=raw(a),base=prac()?cur:{f:cur.f||['0','N'],t:cur.t||['1','1']};
+  const label=pair=>pair?'('+pair[0]+','+extremo(pair[1])+')':'Sin elegir';
+  const options=side=>PR.map(([mn,c,nm])=>[
+   (cur[side]?.[0]===mn&&cur[side]?.[1]===c?'✓ ':'')+label([mn,c])+' · '+nm,
+   ()=>{
+    const f=side==='f'?[mn,c]:base.f,t=side==='t'?[mn,c]:base.t;
+    [a.fm,a.fc]=f||[null,null];[a.tm,a.tc]=t||[null,null];
+    a.ty=f&&t?(f[1]==='1'&&t[1]==='1'?'11':f[1]!=='1'&&t[1]!=='1'?'NM':'1N'):null;
+    draw();
+   }
+  ]);
+  const entry=(side,kind,table,index)=>[
+   'Extremo '+kind+' · '+table.name,options(side),false,
+   {detail:label(cur[side])+(table.rows[index]?' · '+table.rows[index].n:'')}
+  ];
+  menu(x,y,[
+   entry('f','FK',o.f,a.f[1]),
+   entry('t','PK',o.t,a.t[1]),
+   ['Eliminar flecha',()=>deleteElement('arrow',a.id),1]
+  ],'Cardinalidad de la flecha');
+ }
  /* Tipo de la relación sobre el rombo: automático, salvo en Práctica, donde sale ? y se elige a mano */
  function typeMenu(id,x,y){const r=S.er.rels.find(z=>z.id==id);if(!r)return;
   const it=[['1:1','uno a uno'],['1:N','uno a muchos'],['N:M','muchos a muchos']].map(([k,nm])=>[(r.k==k?'✓ ':'')+k+' · '+nm,()=>{r.k=k;draw()}]);
