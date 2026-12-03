@@ -6,39 +6,41 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function el(t,a,p,tx){const e=document.createElementNS(X,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;if(p)p.appendChild(e);return e}
 const LV=[['practice','Práctica'],['verify','Verificar'],['hints','Pistas'],['auto','Automático']],TB=[['er','Entidad-relación'],['rel','Relacional'],['norm','Normalización']];
-const AK=[['key','Clave primaria'],['alt','Clave alternativa'],['attr','Atributo simple'],['opt','Atributo opcional'],['multi','Multivalor']];
+const AT=[['attr','Atributo simple'],['opt','Atributo opcional'],['multi','Multivalor'],['multi-opt','Multivalor opcional']];
+const AK=[['key','Clave primaria'],['alt','Clave alternativa'],...AT];
 const find=(k,id)=>k=='ent'?S.er.ents.find(n=>n.id==id):k=='rel'?S.er.rels.find(n=>n.id==id):k=='note'?S.er.notes.find(n=>n.id==id):S.rel.tabs.find(n=>n.id==id);
 const spot=n=>({x:Math.round(VB.x+$('#cw').clientWidth/2/VB.k+((n*47)%200)-100),y:Math.round(VB.y+$('#cw').clientHeight/2/VB.k+((n*61)%160)-100)});
 function ask(t,v,cb,limit){const d=$('#dlg');d.innerHTML='<div class="box"><p class="lbl" id="at"></p><input id="ai"><div class="row"><button class="btn" id="c">Cancelar</button><button class="btn pri" id="o">Aceptar</button></div></div>';d.style.display='flex';$('#at').textContent=t;const i=$('#ai');if(limit)i.maxLength=limit;i.value=v;i.focus();i.select();const ok=()=>{const x=i.value.trim();if(limit&&x.length>limit){i.setCustomValidity('Usa como máximo '+limit+' caracteres.');i.reportValidity();i.setCustomValidity('');return}d.style.display='none';if(x)cb(x)};$('#o').onclick=ok;$('#c').onclick=()=>d.style.display='none';i.onkeydown=e=>{if(e.key=='Enter')ok();if(e.key=='Escape')d.style.display='none'}}
 const askNombre=(label,value,save)=>ask(label,value,save,48);
-function textoAjustado(attrs,parent,value,width){
- const text=el('text',attrs,parent,value);
+function textoAjustado(attrs,parent,value,width,suffix=''){
+ const text=el('text',attrs,parent,value+suffix);
  if(text.getComputedTextLength()<=width)return text;
  const chars=Array.from(String(value));
  let min=0,max=chars.length;
  while(min<max){
   const mid=Math.ceil((min+max)/2);
-  text.textContent=chars.slice(0,mid).join('')+'…';
+  text.textContent=chars.slice(0,mid).join('')+'…'+suffix;
   if(text.getComputedTextLength()<=width)min=mid;
   else max=mid-1;
  }
- text.textContent=chars.slice(0,min).join('')+'…';
- el('title',{},text,value);
+ text.textContent=chars.slice(0,min).join('')+'…'+suffix;
+ el('title',{},text,value+suffix);
  return text;
 }
 function menu(x,y,it){const m=$('#menu');m.innerHTML='';it.forEach(([t,f,c])=>{const b=document.createElement('button');b.textContent=t;if(c)b.className='dg';b.onclick=()=>{closeMenu();f()};m.appendChild(b)});m.style.display='block';m.style.left=Math.max(4,Math.min(x,innerWidth-215))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-Math.min(it.length*38+12,innerHeight*.7)-8))+'px'}
 const closeMenu=()=>{$('#menu').style.display='none'};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu()},true);
 function wrap(s,n){const o=[];let l='';s.split(/\s+/).forEach(w=>{if((l+' '+w).trim().length>n){o.push(l);l=w}else l=(l+' '+w).trim()});o.push(l);return o}
-const nombreAtributo=a=>a.k==='opt'?a.n+' (0,1)':a.n;
-function circ(g,cx,cy,k,r){r=r||8;if(k=='key')return el('circle',{cx,cy,r,class:'fl'},g);el('circle',{cx,cy,r:k=='multi'?r+1:r,class:'sh'},g);if(k=='alt')el('path',{d:`M${cx} ${cy-r}A${r} ${r} 0 0 0 ${cx} ${cy+r}z`,class:'fl'},g);if(k=='multi')el('circle',{cx,cy,r:r-2.5,class:'ln'},g)}
+const marcaAtributo=k=>k==='opt'?' (0,1)':k==='multi-opt'?' (0,n)':'';
+const esMultivalor=k=>k==='multi'||k==='multi-opt';
+function circ(g,cx,cy,k,r){r=r||8;if(k=='key')return el('circle',{cx,cy,r,class:'fl'},g);el('circle',{cx,cy,r:esMultivalor(k)?r+1:r,class:'sh'},g);if(k=='alt')el('path',{d:`M${cx} ${cy-r}A${r} ${r} 0 0 0 ${cx} ${cy+r}z`,class:'fl'},g);if(esMultivalor(k))el('circle',{cx,cy,r:r-2.5,class:'ln'},g)}
 function drawER(g){const E=S.er,by={};E.ents.concat(E.rels).forEach(n=>by[n.id]=n);
  E.links.forEach(l=>{const a=by[l.e],b=by[l.r];if(a&&b)el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'ln'},g)});
  E.notes.forEach(n=>{const t=by[n.t];if(t)el('line',{x1:n.x+95,y1:n.y+20,x2:t.x,y2:t.y,class:'ln','stroke-dasharray':'4 3'},g)});
  E.ents.forEach(n=>{const q=el('g',{'data-k':'ent','data-id':n.id,class:'nd'+(S.sel==n.id?' sel':'')},g);
   n.attrs.forEach((a,i,A)=>{const o=i-(A.length-1)/2,cx=n.x+o*38,cy=n.y+66,w=el('g',{'data-k':'attr','data-id':n.id,'data-i':i,class:'hit'},g);
    el('path',{d:`M${n.x+o*24} ${n.y+24}L${cx} ${cy-8}`,class:'ln'},w);circ(w,cx,cy,a.k);
-   textoAjustado({transform:`translate(${cx+4} ${cy+(a.k=='multi'?20:18)}) rotate(-45)`,'text-anchor':'end',class:a.k=='key'?'u':''},w,nombreAtributo(a),140)});
+   textoAjustado({transform:`translate(${cx+4} ${cy+(esMultivalor(a.k)?20:18)}) rotate(-45)`,'text-anchor':'end',class:a.k=='key'?'u':''},w,a.n,140,marcaAtributo(a.k))});
   el('rect',{x:n.x-60,y:n.y-24,width:120,height:48,class:'sh'},q);textoAjustado({x:n.x,y:n.y+5,'text-anchor':'middle',class:'b'},q,n.name,106)});
  E.rels.forEach(n=>{const q=el('g',{'data-k':'rel','data-id':n.id,class:'nd'+(S.sel==n.id?' sel':'')},g);
   el('polygon',{points:`${n.x},${n.y-34} ${n.x+58},${n.y} ${n.x},${n.y+34} ${n.x-58},${n.y}`,class:'sh'},q);textoAjustado({x:n.x,y:n.y+5,'text-anchor':'middle'},q,n.name,76)});
@@ -136,16 +138,11 @@ function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=
  else if(k=='card'){const l=E.links.find(a=>a.id==id);['1','N','M'].forEach(c=>it.push([(l.c==c?'✓ ':'')+'Cardinalidad '+c,()=>{l.c=c;draw()}]));it.push(['Sin elegir',()=>{l.c=null;draw()}]);it.push(['Eliminar asociación',()=>{E.links=E.links.filter(a=>a.id!=id);draw()},1])}
  else if(k=='tbl'){const n=find('tbl',id);rn(n);del(()=>{R.tabs=R.tabs.filter(a=>a.id!=id);R.arrows=R.arrows.filter(a=>a.f[0]!=id&&a.t[0]!=id);draw()})}
  else if(k=='ncell'||k=='tcell'||k=='kcell'){const tb=tab(id),r=tb.rows[i];if(k=='kcell')[['PK','Clave primaria'],['FK','Clave foránea'],['UQ','Clave alternativa'],...(!r.k.includes('PK')?[['NULL','Atributo opcional'],['NN','Atributo obligatorio']]:[])].forEach(([c,nm])=>it.push([(r.k.includes(c)?'✓ ':'')+nm+' ('+c+')',()=>{r.k=r.k.includes(c)?r.k.filter(z=>z!=c):r.k.filter(z=>!((c==='PK'||c==='NN')&&z==='NULL'||c==='NULL'&&z==='NN')).concat(c);draw()}]));
-  it.push(['Eliminar campo',()=>{tb.rows.splice(i,1);R.arrows=R.arrows.filter(a=>!((a.f[0]==id&&a.f[1]==i)||(a.t[0]==id&&a.t[1]==i))).map(a=>{[a.f,a.t].forEach(p=>{if(p[0]==id&&p[1]>i)p[1]--});return a});draw()},1])}
+  it.push(['Eliminar campo',()=>{tb.rows.splice(i,1);if(tb.uniqueGroups)tb.uniqueGroups=tb.uniqueGroups.filter(g=>!g.includes(i)).map(g=>g.map(j=>j>i?j-1:j));R.arrows=R.arrows.filter(a=>!((a.f[0]==id&&a.f[1]==i)||(a.t[0]==id&&a.t[1]==i))).map(a=>{[a.f,a.t].forEach(p=>{if(p[0]==id&&p[1]>i)p[1]--});return a});draw()},1])}
  else if(k=='arrow'){const a=R.arrows.find(z=>z.id==id);[['11','1:1 · uno a uno'],['1N','1:N · uno a muchos'],['NM','N:M · muchos a muchos']].forEach(([c,nm])=>it.push([(a.ty==c?'✓ ':'')+nm,()=>{a.ty=c;draw()}]));it.push(['Eliminar flecha',()=>{R.arrows=R.arrows.filter(z=>z.id!=id);draw()},1])}
  if(it.length)menu(x,y,it)}
-function gen(){const E=S.er,T=[],A=[],m={};let n=0;const mk=(name,rows)=>{const t={id:uid(),x:30+(n%3)*300,y:30+Math.floor(n/3)*230,name,rows};n++;T.push(t);return t};
- const fk=(c,p,ty,pk)=>{let pi=p.rows.findIndex(r=>r.k.includes('PK'));if(pi<0)pi=0;const r=p.rows[pi]||{n:'id',t:'INT'};c.rows.push({n:r.n,t:r.t,k:pk?['PK','FK']:['FK']});A.push({id:uid(),f:[c.id,c.rows.length-1],t:[p.id,pi],ty})};
- E.ents.forEach(e=>{m[e.id]=mk(e.name.toUpperCase(),e.attrs.filter(a=>a.k!='multi').map(a=>({n:a.n,t:a.k=='key'?'INT':'VARCHAR(50)',k:a.k=='key'?['PK']:a.k=='alt'?['UQ']:[]})))});
- E.ents.forEach(e=>e.attrs.filter(a=>a.k=='multi').forEach(a=>{const c=mk(e.name.toUpperCase()+'_'+a.n.toUpperCase(),[]);fk(c,m[e.id],'1N',1);c.rows.push({n:a.n,t:'VARCHAR(50)',k:['PK']})}));
- E.rels.forEach(r=>{const L=E.links.filter(l=>l.r==r.id);if(L.length!=2||L.some(l=>!l.c||!m[l.e]))return;const[a,b]=L,x=m[a.e],y=m[b.e];
-  if(a.c!='1'&&b.c!='1'){const c=mk(r.name.toUpperCase(),[]);fk(c,x,'1N',1);fk(c,y,'1N',1)}else if(a.c=='1'&&b.c!='1')fk(y,x,'1N');else if(b.c=='1'&&a.c!='1')fk(x,y,'1N');else fk(x,y,'11')});
- S.rel={tabs:T,arrows:A};S.tab='rel';draw()}
+// La implementación se carga desde generar.js.
+function gen(){}
 function sql(){
  const id=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\W+/g,'_').toLowerCase();
  const tables=S.rel.tabs,groups=new Map();
@@ -172,7 +169,11 @@ function sql(){
    (r.k.includes('NN')?' NOT NULL':r.k.includes('NULL')&&!r.k.includes('PK')?' NULL':'')+
    (r.k.includes('UQ')?' UNIQUE':''));
   if(pk.length)lines.push('  PRIMARY KEY ('+pk.join(', ')+')');
-  for(const fields of unique.get(t.id)||[]){
+  const keys=new Set(unique.get(t.id)||[]);
+  for(const group of t.uniqueGroups||[]){
+   if(Array.isArray(group)&&group.length&&group.every(i=>Number.isInteger(i)&&t.rows[i]))keys.add(group.map(i=>id(t.rows[i].n)).join(', '));
+  }
+  for(const fields of keys){
    if(fields!==pk.join(', ')&&!t.rows.some(r=>id(r.n)===fields&&r.k.includes('UQ')))lines.push('  UNIQUE ('+fields+')');
   }
   return 'CREATE TABLE '+id(t.name)+' (\n'+lines.join(',\n')+'\n);';

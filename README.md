@@ -6,7 +6,7 @@ Web: https://gtalex1.github.io/BaseDeDatos/
 
 ## Qué se puede hacer
 
-- Dibujar diagramas **entidad-relación**: entidades, relaciones, atributos (clave, alternativa, simple y multivalor), cardinalidades y notas.
+- Dibujar diagramas **entidad-relación**: entidades, relaciones, atributos (clave, alternativa, simple, opcional y multivalor), cardinalidades y notas. «Multivalor opcional» combina el círculo doble con `(0,n)`; al convertirlo a relacional, la ausencia de valores se representa sin filas en la tabla auxiliar.
 - Dibujar el **esquema relacional**: tablas, campos, tipos, claves PK/FK/UQ y flechas 1:1, 1:N y N:M.
 - Generar el relacional a partir del ER (nivel de ayuda «Automático»).
 - Trabajar con cuatro niveles de ayuda: Práctica, Verificar, Pistas y Automático.
