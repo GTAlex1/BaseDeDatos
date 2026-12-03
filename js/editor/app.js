@@ -27,9 +27,74 @@ function textoAjustado(attrs,parent,value,width,suffix=''){
  el('title',{},text,value+suffix);
  return text;
 }
-function menu(x,y,it){const m=$('#menu');m.innerHTML='';it.forEach(([t,f,c])=>{const b=document.createElement('button');b.textContent=t;if(c)b.className='dg';b.onclick=()=>{closeMenu();f()};m.appendChild(b)});m.style.display='block';m.style.left=Math.max(4,Math.min(x,innerWidth-215))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-Math.min(it.length*38+12,innerHeight*.7)-8))+'px'}
+function menu(x,y,it,title=''){
+ const m=$('#menu'),screens=[];
+ const place=()=>{
+  const edge=6,b=m.getBoundingClientRect();
+  m.style.left=Math.max(edge,Math.min(x,innerWidth-b.width-edge))+'px';
+  m.style.top=Math.max(edge,Math.min(y,innerHeight-b.height-edge))+'px';
+ };
+ const focusButton=b=>{if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}};
+ const render=(items,label,active=0,back=false)=>{
+  m.replaceChildren();
+  const heading=document.createElement('div');heading.className='ctx-title';heading.textContent=label;
+  if(label)m.appendChild(heading);
+  const buttons=[];
+  const row=(text,action,{icon='',detail='',danger=false,selected=false,sub=false}={})=>{
+   const b=document.createElement('button');b.type='button';
+   if(danger)b.classList.add('dg');
+   if(selected){b.classList.add('ctx-selected');b.setAttribute('aria-current','true')}
+   const sign=document.createElement('span');sign.className='ctx-icon';sign.textContent=selected?'✓':icon;sign.setAttribute('aria-hidden','true');
+   const body=document.createElement('span');body.className='ctx-label';body.textContent=text;
+   if(detail){const hint=document.createElement('small');hint.textContent=detail;body.appendChild(hint)}
+   b.append(sign,body);
+   if(sub){const arrow=document.createElement('span');arrow.className='ctx-chevron';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');b.appendChild(arrow)}
+   b.onclick=action;m.appendChild(b);buttons.push(b);
+  };
+  if(back)row('Volver',()=>backward(),{icon:'‹'});
+  let dangerSeen=false;
+  items.forEach(item=>{
+   if(item.heading){const section=document.createElement('div');section.className='ctx-section';section.textContent=item.heading;m.appendChild(section);return}
+   const [label,action,danger]=item,labelPlain=label.replace(/^✓ /,''),selected=labelPlain!==label;
+   if(danger&&!dangerSeen){const line=document.createElement('div');line.className='ctx-divider';line.setAttribute('role','separator');m.appendChild(line);dangerSeen=true}
+   const sub=Array.isArray(action),i=buttons.length;
+   row(labelPlain,sub?()=>{screens.push({items,label:heading.textContent,active:i,back});render(action,labelPlain,0,true)}:
+     ()=>{closeMenu();action()}, {danger,selected,sub,icon:item[3]?.icon,detail:item[3]?.detail});
+  });
+  m.style.display='block';m.scrollTop=0;place();
+  focusButton(buttons[active]);
+  m.onkeydown=e=>{
+   const i=buttons.indexOf(document.activeElement);
+   if(e.key==='Escape'||e.key==='ArrowLeft'&&back){e.preventDefault();e.stopPropagation();backward()}
+   else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)&&buttons.length){
+    e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    focusButton(buttons[n]);
+   }else if(e.key==='ArrowRight'&&i>=0&&buttons[i].querySelector('.ctx-chevron')){e.preventDefault();buttons[i].click()}
+  };
+ };
+ const backward=()=>{const parent=screens.pop();if(parent)render(parent.items,parent.label,parent.active,parent.back);else closeMenu()};
+ render(it,title);
+}
 const closeMenu=()=>{$('#menu').style.display='none'};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu()},true);
+addEventListener('resize',closeMenu);
+function attributeChoices(types,apply,current){
+ const choices=[],groups=[
+  ['Claves',['key','alt','part']],['Atributos',['attr','opt','multi','multi-opt']],['Cálculo',['der']]
+ ],range={attr:'1 valor',opt:'0 o 1 valor',multi:'1 o más valores','multi-opt':'0 o más valores'};
+ for(const [heading,kinds] of groups){
+  const list=types.filter(([k])=>kinds.includes(k));
+  if(!list.length)continue;
+  choices.push({heading},...list.map(([k,label])=>[(k===current?'✓ ':'')+label,()=>apply(k),false,{detail:range[k]}]));
+ }
+ return choices;
+}
+function changeAttributeType(a,types){
+ return ['Cambiar tipo',attributeChoices(types,k=>{a.k=k;draw()},a.k),false,{icon:'≡',detail:(types.find(([k])=>k===a.k)||[])[1]}];
+}
+function addAttribute(owner,types){
+ return ['Añadir atributo',attributeChoices(types,k=>askNombre('Nombre del atributo','',n=>{(owner.attrs??=[]).push({n,k});draw()})),false,{icon:'+'}];
+}
 function wrap(s,n){const o=[];let l='';s.split(/\s+/).forEach(w=>{if((l+' '+w).trim().length>n){o.push(l);l=w}else l=(l+' '+w).trim()});o.push(l);return o}
 const marcaAtributo=k=>k==='opt'?' (0,1)':k==='multi-opt'?' (0,n)':'';
 const esMultivalor=k=>k==='multi'||k==='multi-opt';
@@ -125,22 +190,39 @@ cv.addEventListener('dblclick',e=>{const t=(document.elementFromPoint(e.clientX,
  else if(k=='ncell'){const r=tab(id).rows[i];askNombre('Nombre del campo',r.n,v=>{r.n=v;draw()})}
  else if(k=='note'){const n=find('note',id);ask('Texto de la nota',n.text,v=>{n.text=v;draw()})}});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();const t=e.target.closest('[data-k]');if(t)ctx(t,e.clientX,e.clientY)});
-function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=S.rel,it=[],del=(f)=>it.push(['Eliminar',f,1]);
- const rn=(n,tt)=>it.push(['Renombrar',()=>askNombre('Nombre',n.name,v=>{n.name=v;draw()})]);
- const nt=tg=>it.push(['Añadir nota',()=>ask('Texto de la nota','',v=>{const p=find(tg.k,tg.id);E.notes.push({id:uid(),x:p.x+90,y:p.y+(tg.k=='ent'?150:60),text:v,t:tg.id});draw()})]);
- if(k=='ent'){const n=find('ent',id);rn(n);AK.forEach(([a,nm])=>it.push(['+ '+nm,()=>askNombre('Nombre del atributo','',v=>{n.attrs.push({n:v,k:a});draw()})]));
-  E.rels.forEach(r=>{if(!E.links.some(l=>l.e==id&&l.r==r.id))it.push(['Asociar con: '+r.name,()=>{E.links.push({id:uid(),e:id,r:r.id,c:null});draw()}])});nt({k,id});
-  del(()=>{E.ents=E.ents.filter(a=>a.id!=id);E.links=E.links.filter(l=>l.e!=id);E.notes=E.notes.filter(a=>a.t!=id);draw()})}
- else if(k=='rel'){const n=find('rel',id);rn(n);E.ents.forEach(e=>{if(!E.links.some(l=>l.e==e.id&&l.r==id))it.push(['Asociar con: '+e.name,()=>{E.links.push({id:uid(),e:e.id,r:id,c:null});draw()}])});nt({k,id});
-  del(()=>{E.rels=E.rels.filter(a=>a.id!=id);E.links=E.links.filter(l=>l.r!=id);E.notes=E.notes.filter(a=>a.t!=id);draw()})}
- else if(k=='attr'){const e=find('ent',id),a=e.attrs[i];it.push(['Renombrar',()=>askNombre('Nombre del atributo',a.n,v=>{a.n=v;draw()})]);AK.forEach(([c,nm])=>it.push([(a.k==c?'✓ ':'')+nm,()=>{a.k=c;draw()}]));del(()=>{e.attrs.splice(i,1);draw()})}
+function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=S.rel,it=[],del=(f)=>it.push(['Eliminar',f,1]);let title='';
+ const rn=n=>it.push(['Renombrar',()=>askNombre('Nombre',n.name,v=>{n.name=v;draw()}),false,{icon:'✎'}]);
+ const nt=tg=>it.push(['Añadir nota',()=>ask('Texto de la nota','',v=>{const p=find(tg.k,tg.id);E.notes.push({id:uid(),x:p.x+90,y:p.y+(tg.k=='ent'?150:60),text:v,t:tg.id});draw()}),false,{icon:'▤'}]);
+ if(k=='ent'||k=='rel'){
+  const n=find(k,id),isEntity=k==='ent',special=isEntity?'weak':'ident';
+  title=(isEntity?'Entidad · ':'Relación · ')+n.name;
+  it.push(addAttribute(n,isEntity?AK:AT));
+  const links=(isEntity?E.rels:E.ents).flatMap(target=>{
+   const e=isEntity?id:target.id,r=isEntity?target.id:id,count=E.links.filter(l=>l.e===e&&l.r===r).length;
+   if(count>=2)return[];
+   return [[target.name,()=>{E.links.push({id:uid(),e,r,c:null});draw()},false,{detail:count?'Segunda asociación · reflexiva':undefined}]];
+  });
+  if(links.length)it.push(['Asociar con',links,false,{icon:'↔'}]);
+  rn(n);nt({k,id});
+  const flag=isEntity?'Entidad débil':'Relación identificadora';
+  it.push([(n[special]?'✓ ':'')+flag,()=>{n[special]=!n[special];draw()},false,{icon:'◇',detail:n[special]?'Activada · pulsa para quitarla':undefined}]);
+  del(()=>{if(isEntity)E.ents=E.ents.filter(a=>a.id!==id);else E.rels=E.rels.filter(a=>a.id!==id);
+   if(isEntity)E.notes=E.notes.filter(a=>a.t!==id);
+   E.links=E.links.filter(l=>l[isEntity?'e':'r']!==id);draw()});
+ }
+ else if(k=='attr'||k=='rattr'){
+  const owner=find(k==='attr'?'ent':'rel',id),a=owner?.attrs?.[i];if(!a)return;
+  title='Atributo · '+a.n;
+  it.push(changeAttributeType(a,k==='attr'?AK:AT),['Renombrar',()=>askNombre('Nombre del atributo',a.n,v=>{a.n=v;draw()}),false,{icon:'✎'}]);
+  del(()=>{owner.attrs.splice(i,1);draw()});
+ }
  else if(k=='note'){const n=find('note',id);it.push(['Editar texto',()=>ask('Texto de la nota',n.text,v=>{n.text=v;draw()})]);del(()=>{E.notes=E.notes.filter(a=>a.id!=id);draw()})}
  else if(k=='card'){const l=E.links.find(a=>a.id==id);['1','N','M'].forEach(c=>it.push([(l.c==c?'✓ ':'')+'Cardinalidad '+c,()=>{l.c=c;draw()}]));it.push(['Sin elegir',()=>{l.c=null;draw()}]);it.push(['Eliminar asociación',()=>{E.links=E.links.filter(a=>a.id!=id);draw()},1])}
  else if(k=='tbl'){const n=find('tbl',id);rn(n);del(()=>{R.tabs=R.tabs.filter(a=>a.id!=id);R.arrows=R.arrows.filter(a=>a.f[0]!=id&&a.t[0]!=id);draw()})}
  else if(k=='ncell'||k=='tcell'||k=='kcell'){const tb=tab(id),r=tb.rows[i];if(k=='kcell')[['PK','Clave primaria'],['FK','Clave foránea'],['UQ','Clave alternativa'],...(!r.k.includes('PK')?[['NULL','Atributo opcional'],['NN','Atributo obligatorio']]:[])].forEach(([c,nm])=>it.push([(r.k.includes(c)?'✓ ':'')+nm+' ('+c+')',()=>{r.k=r.k.includes(c)?r.k.filter(z=>z!=c):r.k.filter(z=>!((c==='PK'||c==='NN')&&z==='NULL'||c==='NULL'&&z==='NN')).concat(c);draw()}]));
   it.push(['Eliminar campo',()=>{tb.rows.splice(i,1);if(tb.uniqueGroups)tb.uniqueGroups=tb.uniqueGroups.filter(g=>!g.includes(i)).map(g=>g.map(j=>j>i?j-1:j));R.arrows=R.arrows.filter(a=>!((a.f[0]==id&&a.f[1]==i)||(a.t[0]==id&&a.t[1]==i))).map(a=>{[a.f,a.t].forEach(p=>{if(p[0]==id&&p[1]>i)p[1]--});return a});draw()},1])}
  else if(k=='arrow'){const a=R.arrows.find(z=>z.id==id);[['11','1:1 · uno a uno'],['1N','1:N · uno a muchos'],['NM','N:M · muchos a muchos']].forEach(([c,nm])=>it.push([(a.ty==c?'✓ ':'')+nm,()=>{a.ty=c;draw()}]));it.push(['Eliminar flecha',()=>{R.arrows=R.arrows.filter(z=>z.id!=id);draw()},1])}
- if(it.length)menu(x,y,it)}
+ if(it.length)menu(x,y,it,title)}
 // La implementación se carga desde generar.js.
 function gen(){}
 function sql(){

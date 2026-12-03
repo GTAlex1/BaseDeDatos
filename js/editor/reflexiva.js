@@ -7,13 +7,6 @@
    if(P.length>1&&lines[i]){const off=P.indexOf(l)?-70:70,nx=-dy/d,ny=dx/d,p=el('path',{d:`M${a.x} ${a.y}Q${(a.x+b.x)/2+nx*off} ${(a.y+b.y)/2+ny*off} ${b.x} ${b.y}`,class:'ln',fill:'none'});lines[i].replaceWith(p);
     if(g){const u=t/d,o=2*u*(1-u)*off;g.setAttribute('transform',`translate(${a.x+dx/d*t+nx*o} ${a.y+dy/d*t+ny*o})`)}}
    if(g&&l.rol)el('text',{x:0,y:32,'text-anchor':'middle',style:'font-style:italic;font-size:12px'},g,l.rol)})};
- /* Menú de entidad o relación: añade «Asociar otra vez con…» cuando ya hay una sola asociación entre las dos */
- const ctx1=ctx;ctx=function(t,x,y){const k=t.dataset.k;if(k!='ent'&&k!='rel')return ctx1(t,x,y);
-  const m0=menu;menu=function(px,py,it){menu=m0;const E=S.er,n=(e,r)=>E.links.filter(l=>l.e==e&&l.r==r).length,add=[];
-   if(k=='ent')E.rels.forEach(r=>{if(n(t.dataset.id,r.id)==1)add.push(['Asociar otra vez con: '+r.name+' (reflexiva)',()=>{E.links.push({id:uid(),e:t.dataset.id,r:r.id,c:null});draw()}])});
-   else E.ents.forEach(e=>{if(n(e.id,t.dataset.id)==1)add.push(['Asociar otra vez con: '+e.name+' (reflexiva)',()=>{E.links.push({id:uid(),e:e.id,r:t.dataset.id,c:null});draw()}])});
-   it.splice(Math.max(0,it.length-1),0,...add);m0(px,py,it)};
-  try{ctx1(t,x,y)}finally{menu=m0}};
  /* Al generar el relacional, las FK de una relación reflexiva toman el nombre del rol (id_jefe) en vez de repetir el de la PK */
  const gen1=gen;gen=function(){const s0=H[HI];gen1();if(S.tab!='rel')return;const E=S.er,used=new Set(),rn=(b,r)=>b+'_'+String(r).trim().toLowerCase().replace(/\s+/g,'_');let ch=0;
   E.rels.forEach(r=>{const L=E.links.filter(l=>l.r==r.id);if(L.length!=2||L[0].e!=L[1].e||L.some(l=>!l.c))return;const[a,b]=L,ent=E.ents.find(e=>e.id==a.e);if(!ent)return;
