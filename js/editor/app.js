@@ -141,7 +141,11 @@ function drawER(g){const E=S.er,by={};E.ents.concat(E.rels).forEach(n=>by[n.id]=
  E.notes.forEach(n=>{const ls=wrap(n.text,26),q=el('g',{'data-k':'note','data-id':n.id,class:'nd'},g);
   el('rect',{x:n.x,y:n.y,width:190,height:ls.length*16+16,rx:4,class:'nt'},q);ls.forEach((s,i)=>el('text',{x:n.x+10,y:n.y+22+i*16,class:'nl'},q,s))});
  if(!E.ents.length&&!E.rels.length)el('text',{x:40,y:60},g,'Empieza con «Entidad» en la barra. Clic derecho sobre un elemento para añadir atributos o asociarlo.')}
-const rowY=(t,i)=>t.y+52+26*i+13,tab=id=>S.rel.tabs.find(t=>t.id==id);
+// Deja dos distintivos por línea y comparte la altura con los extremos de las flechas.
+const KEY_COLS=2,BADGE_STEP_Y=20;
+const rowHeight=r=>26+BADGE_STEP_Y*(Math.max(1,Math.ceil((r?.k?.length||0)/KEY_COLS))-1);
+const rowsHeight=rows=>rows.reduce((h,r)=>h+rowHeight(r),0);
+const rowY=(t,i)=>t.y+52+rowsHeight(t.rows.slice(0,i))+rowHeight(t.rows[i])/2,tab=id=>S.rel.tabs.find(t=>t.id==id);
 function sym(g,x,y,d,k,c){const p=k=='one'?`M${x+d*9} ${y-7}v14M${x+d*14} ${y-7}v14`:`M${x+d*14} ${y}L${x} ${y-7}M${x+d*14} ${y}L${x} ${y+7}`;el('path',{d:p,fill:'none',stroke:c,'stroke-width':1.8},g)}
 function drawREL(g){const R=S.rel;
  R.arrows.forEach(a=>{const f=tab(a.f[0]),t=tab(a.t[0]);if(!f||!t)return;let sd=1,ed=-1;if(f.x+W+30<=t.x){}else if(t.x+W+30<=f.x){sd=-1;ed=1}else{sd=1;ed=1}
@@ -150,15 +154,28 @@ function drawREL(g){const R=S.rel;
   el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},q);el('path',{d,class:'ar'+(a.ty?'':' ph')},q);el('circle',{cx:sx,cy:sy,r:3.5,class:'fl'},q);
   if(a.ty){sym(q,ex,ey,ed,a.ty=='NM'?'many':'one',c);sym(q,sx,sy,sd,a.ty=='11'?'one':'many',c)}
   else{el('path',{d:`M${ex} ${ey}l${-ed*9} -5v10z`,fill:'var(--ac)'},q);const p=el('g',{transform:`translate(${mx} ${(sy+ey)/2})`},q);el('rect',{x:-17,y:-12,width:34,height:24,rx:12,class:'cd ph'},p);el('text',{class:'ct','text-anchor':'middle',y:5},p,'?')}});
- R.tabs.forEach(t=>{const H=52+26*(t.rows.length+1),q=el('g',{},g);el('rect',{x:t.x,y:t.y,width:W,height:H,rx:6,class:'tb'},q);
+ R.tabs.forEach(t=>{let y=t.y+52;const H=52+rowsHeight(t.rows)+26,q=el('g',{},g);el('rect',{x:t.x,y:t.y,width:W,height:H,rx:6,class:'tb'},q);
   const h=el('g',{'data-k':'tbl','data-id':t.id,class:'hit nd'+(S.sel==t.id?' sel':'')},q);el('rect',{x:t.x,y:t.y,width:W,height:30,rx:6,class:'th'},h);textoAjustado({x:t.x+12,y:t.y+20,class:'b'},h,t.name,W-24);
-  el('rect',{x:t.x+1,y:t.y+30,width:W-2,height:22,fill:'var(--bg)'},q);[['Campo',12],['Tipo',104],['Clave',190]].forEach(([s,o])=>el('text',{x:t.x+o,y:t.y+45,class:'cn'},q,s));
-  t.rows.forEach((r,i)=>{const y=t.y+52+26*i,a={'data-id':t.id,'data-i':i,class:'hit'};el('rect',Object.assign({x:t.x,y,width:W,height:26,fill:'transparent'},a,{'data-k':'ncell',class:'hit kbd-row'}),q);
-   textoAjustado(Object.assign({x:t.x+12,y:y+17,'data-k':'ncell'},a,{class:'hit'+(r.k.includes('PK')?' u':'')}),q,r.n,86);el('text',Object.assign({x:t.x+104,y:y+17,'data-k':'tcell',fill:'var(--mu)'},a),q,r.t);
-   const kc=el('g',Object.assign({'data-k':'kcell'},a),q);if(!r.k.length){el('rect',{x:t.x+190,y:y+5,width:24,height:16,rx:4,class:'ky f','stroke-dasharray':'3 2'},kc);el('text',{x:t.x+202,y:y+17,'text-anchor':'middle',class:'kt'},kc,'+')}
-   r.k.forEach((k,j)=>{const x=t.x+190+28*j;el('rect',{x,y:y+5,width:24,height:16,rx:4,class:'ky'+(k=='PK'?'':' f')},kc);el('text',{x:x+12,y:y+17,'text-anchor':'middle',class:'kt'},kc,k)});
-   if(r.k.includes('FK'))el('circle',{cx:t.x+W,cy:y+13,r:6,class:'fl','data-k':'fkh','data-id':t.id,'data-i':i,style:'cursor:crosshair'},q)});
-  el('text',{x:t.x+12,y:t.y+52+26*t.rows.length+17,fill:'var(--ac)','data-k':'addrow','data-id':t.id,class:'hit'},q,'+ campo')})}
+  const column={name:12,type:98,key:188};
+  el('rect',{x:t.x+1,y:t.y+30,width:W-2,height:22,fill:'var(--bg)'},q);[['Campo',column.name],['Tipo',column.type],['Clave',column.key]].forEach(([s,o])=>el('text',{x:t.x+o,y:t.y+45,class:'cn'},q,s));
+  t.rows.forEach((r,i)=>{
+   const height=rowHeight(r),cy=y+height/2,a={'data-id':t.id,'data-i':i,class:'hit'};
+   el('rect',Object.assign({x:t.x+1,y,width:W-2,height,fill:'transparent'},a,{'data-k':'ncell',class:'hit kbd-row'}),q);
+   textoAjustado(Object.assign({x:t.x+column.name,y:cy+4,'data-k':'ncell'},a,{class:'hit'+(r.k.includes('PK')?' u':'')}),q,r.n,column.type-column.name-7);
+   textoAjustado(Object.assign({x:t.x+column.type,y:cy+4,'data-k':'tcell',fill:'var(--mu)'},a),q,r.t,column.key-column.type-6);
+   const kc=el('g',Object.assign({'data-k':'kcell'},a),q);
+   const badges=r.k.length?r.k:['+'];
+   badges.forEach((k,j)=>{
+    const x=t.x+column.key+28*(j%KEY_COLS),top=y+5+BADGE_STEP_Y*Math.floor(j/KEY_COLS);
+    const rect=el('rect',{x,y:top,width:26,height:16,rx:4,class:'ky'+(k==='PK'?'':' f')},kc);
+    if(k==='+')rect.setAttribute('stroke-dasharray','3 2');
+    const label=el('text',{x:x+13,y:top+12,'text-anchor':'middle',class:'kt'},kc,k);
+    if(label.getComputedTextLength()>22){label.setAttribute('textLength',22);label.setAttribute('lengthAdjust','spacingAndGlyphs')}
+   });
+   if(r.k.includes('FK'))el('circle',{cx:t.x+W,cy,r:6,class:'fl','data-k':'fkh','data-id':t.id,'data-i':i,style:'cursor:crosshair'},q);
+   y+=height;
+  });
+  el('text',{x:t.x+12,y:y+17,fill:'var(--ac)','data-k':'addrow','data-id':t.id,class:'hit'},q,'+ campo')})}
 function drawNorm(g){['Normalización: próximamente.','Aquí irán las dependencias funcionales, las claves candidatas y las formas normales.'].forEach((s,i)=>el('text',{x:40,y:60+i*24},g,s))}
 function draw(r){const g=$('#cv');g.innerHTML='';({er:drawER,rel:drawREL,norm:drawNorm})[S.tab](g);
  if(D&&D.m=='fk'&&D.xy){const f=tab(D.tid);el('line',{x1:f.x+W,y1:rowY(f,D.ri),x2:D.xy[0],y2:D.xy[1],class:'ar ph'},g)}
