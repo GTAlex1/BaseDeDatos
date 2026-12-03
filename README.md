@@ -11,7 +11,7 @@ Web: https://gtalex1.github.io/BaseDeDatos/ · [Guía visual](https://gtalex1.gi
 - Generar el relacional a partir del ER (nivel de ayuda «Automático»).
 - Trabajar con cuatro niveles de ayuda: Práctica, Verificar, Pistas y Automático.
 - Trabajar la pestaña de **normalización**.
-- Selecciona un elemento del lienzo y pulsa **F2** para renombrarlo o **Supr** para eliminarlo. Puedes deshacer y rehacer con Ctrl+Z / Ctrl+Y.
+- Selecciona un elemento del lienzo y pulsa **F2** para renombrarlo o **Supr** para eliminarlo. Usa **Ctrl+C / Ctrl+V** o clic derecho → **Duplicar** para copiar un elemento sin sus conexiones. Puedes deshacer y rehacer con Ctrl+Z / Ctrl+Y.
 - **Zoom y desplazamiento** del lienzo: Ctrl + rueda o pellizco para el zoom, rueda o arrastrar un hueco para mover la vista, y botones para acercar, alejar y ajustar.
 - **Exportar e importar** el diagrama completo en JSON.
 - Generar **SQL** (`CREATE TABLE` y claves foráneas) desde el esquema relacional.

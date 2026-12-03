@@ -196,7 +196,7 @@ function snap(){const s=JSON.stringify({er:S.er,rel:S.rel,exc:S.exc});if(H[HI]==
 function hist(d){const i=HI+d;if(i<0||i>=H.length)return;HI=i;const j=JSON.parse(H[i]);S.er=j.er;S.rel=j.rel;S.exc=j.exc;S.sel=null;draw(true)}
 const pt=e=>{const r=$('#cv').getBoundingClientRect();return[VB.x+(e.clientX-r.left)/VB.k,VB.y+(e.clientY-r.top)/VB.k]};
 const cv=$('#cv');
-let picked=null;
+let picked=null,duplicateMenu=null;
 const pickKind=k=>['tcell','kcell','fkh'].includes(k)?'ncell':k;
 function lookupPick(k,id,i){
  if(S.tab==='er'){
@@ -309,6 +309,8 @@ function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=
   del('Eliminar campo')}
  else if(k=='arrow'){const a=R.arrows.find(z=>z.id==id);[['11','1:1 · uno a uno'],['1N','1:N · uno a muchos'],['NM','N:M · muchos a muchos']].forEach(([c,nm])=>it.push([(a.ty==c?'✓ ':'')+nm,()=>{a.ty=c;draw()}]));del('Eliminar flecha')}
 
+ const dupe=duplicateMenu?.(pickKind(k),id,i);
+ if(dupe){const danger=it.findIndex(item=>item[2]);it.splice(danger<0?it.length:danger,0,dupe)}
  if(it.length)menu(x,y,it,title)}
 // La implementación se carga desde generar.js.
 function gen(){}

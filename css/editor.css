@@ -91,3 +91,5 @@ svg .kbd-picked.kbd-row{fill:var(--ti);pointer-events:all}
 .box input:focus,.box textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
 
 @media(max-width:860px){.hd{grid-template-columns:1fr}.hr{justify-content:flex-start}#side{width:auto}#bar .mu{display:none}}
+
+.copy-status:not(:empty){position:fixed;z-index:6;left:12px;bottom:12px;max-width:min(420px,calc(100vw - 24px));padding:9px 13px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);color:var(--tx);box-shadow:0 6px 20px rgba(0,0,0,.2);pointer-events:none}

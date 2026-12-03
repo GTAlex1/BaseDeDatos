@@ -35,6 +35,7 @@
  await add('js/editor/erext.js');
  await add('js/editor/lienzo.js');
  await add('js/editor/zoom.js');
+ await add('js/editor/duplicar.js');
  if(params.get('fit')==='1')q('[data-z=fit]')?.click();
  last=cur();ok();setInterval(flush,1200);
 })();
