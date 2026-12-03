@@ -11,9 +11,7 @@
    if(r.ident&&g)el('polygon',{points:`${r.x},${r.y-28} ${r.x+49},${r.y} ${r.x},${r.y+28} ${r.x-49},${r.y}`,class:'sh',style:'fill:none'},g);
    (r.attrs||[]).forEach((a,i,A)=>{const o=i-(A.length-1)/2,cx=r.x+o*38,cy=r.y+72,w=el('g',{'data-k':'rattr','data-id':r.id,'data-i':i,class:'hit'},cv);
     el('path',{d:`M${r.x+o*16} ${r.y+26}L${cx} ${cy-8}`,class:'ln'},w);circ(w,cx,cy,a.k);
-    textoAjustado({transform:`translate(${cx+4} ${cy+(esMultivalor(a.k)?20:18)}) rotate(-45)`,'text-anchor':'end'},w,a.n,140,marcaAtributo(a.k))})})};
- cv.addEventListener('dblclick',e=>{const t=(document.elementFromPoint(e.clientX,e.clientY)||e.target).closest('[data-k=rattr]');if(!t)return;
-  const r=S.er.rels.find(z=>z.id==t.dataset.id),a=r&&(r.attrs||[])[+t.dataset.i];if(a)askNombre('Nombre del atributo',a.n,v=>{a.n=v;draw()})});
+    textoAjustado({transform:`translate(${cx+4} ${cy+(esMultivalor(a.k)?20:18)}) rotate(-45)`,'text-anchor':'end'},w,a.n,140,marcaAtributo(a.k))})});paintSelection()};
  /* Una entidad débil no necesita clave primaria, sino clave parcial y relación identificadora */
  const ck=checks;checks=function(){let o=ck();if(S.tab!='er')return o;const E=S.er;
   E.ents.filter(e=>e.weak).forEach(e=>{o=o.filter(c=>!c[1].startsWith(e.name+': falta la clave primaria')&&!c[1].startsWith(e.name+': tiene clave primaria'));

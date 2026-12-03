@@ -24,19 +24,19 @@
   const cur=raw(a),base=prac()?cur:{f:cur.f||['0','N'],t:cur.t||['1','1']},it=PR.map(([mn,c,nm])=>[(cur[s]&&cur[s][0]==mn&&cur[s][1]==c?'✓ ':'')+'('+mn+','+extremo(c)+') · '+nm,()=>{
    const n={f:s=='f'?[mn,c]:base.f,t:s=='t'?[mn,c]:base.t};a.fm=n.f?n.f[0]:null;a.fc=n.f?n.f[1]:null;a.tm=n.t?n.t[0]:null;a.tc=n.t?n.t[1]:null;
    a.ty=n.f&&n.t?(n.f[1]=='1'&&n.t[1]=='1'?'11':n.f[1]!='1'&&n.t[1]!='1'?'NM':'1N'):null;draw()}]);
-  it.push(['Eliminar flecha',()=>{S.rel.arrows=S.rel.arrows.filter(z=>z.id!=a.id);draw()},1]);menu(x,y,it)}
+  it.push(['Eliminar flecha',()=>deleteElement('arrow',a.id),1]);menu(x,y,it)}
  /* Tipo de la relación sobre el rombo: automático, salvo en Práctica, donde sale ? y se elige a mano */
  function typeMenu(id,x,y){const r=S.er.rels.find(z=>z.id==id);if(!r)return;
   const it=[['1:1','uno a uno'],['1:N','uno a muchos'],['N:M','muchos a muchos']].map(([k,nm])=>[(r.k==k?'✓ ':'')+k+' · '+nm,()=>{r.k=k;draw()}]);
   it.push(['Sin elegir',()=>{r.k=null;draw()}]);menu(x,y,it)}
  const dr=draw;
  draw=function(x){dr(x);const E=S.er,cv=document.getElementById('cv');if(S.tab=='rel'){arrows(cv);return}if(S.tab!='er')return;const pr=prac();
-  cv.querySelectorAll('[data-k=card]').forEach(g=>{const l=E.links.find(z=>z.id==g.dataset.id);if(!l)return;const rc=g.querySelector('rect');rc.setAttribute('x',-27);rc.setAttribute('width',54);rc.classList.toggle('ph',!(l.c&&l.mn));g.querySelector('text').textContent=lab(l)});
+  cv.querySelectorAll('g[data-k=card]').forEach(g=>{const l=E.links.find(z=>z.id==g.dataset.id);if(!l)return;const rc=g.querySelector('rect');rc.setAttribute('x',-27);rc.setAttribute('width',54);rc.classList.toggle('ph',!(l.c&&l.mn));g.querySelector('text').textContent=lab(l)});
   E.rels.forEach(r=>{const t=pr?(r.k||'?'):kind(E,r);if(!t)return;const n=el('text',{x:r.x,y:r.y-42,'text-anchor':'middle',class:pr?'ct rtp':'ct','data-rid':r.id,style:'font-weight:700'+(pr?';cursor:pointer':'')},cv,t);if(pr&&!r.k)n.style.opacity='.6'})};
  function cardMenu(t,x,y){const E=S.er,l=E.links.find(z=>z.id==t.dataset.id);if(!l)return;
   const it=PR.map(([mn,c,nm])=>[(l.mn==mn&&mx(l.c)==c?'✓ ':'')+'('+mn+','+extremo(c)+') · '+nm,()=>{l.mn=mn;l.c=c;draw()}]);
   it.push(['Rol: '+(l.rol||'sin nombre'),()=>ask('Rol de esta participación (por ejemplo, jefe)',l.rol||'',v=>{l.rol=v;draw()})]);if(l.rol)it.push(['Quitar rol',()=>{l.rol=null;draw()}]);
-  it.push(['Sin elegir',()=>{l.mn=null;l.c=null;draw()}]);it.push(['Eliminar asociación',()=>{E.links=E.links.filter(a=>a.id!=l.id);draw()},1]);menu(x,y,it)}
+  it.push(['Sin elegir',()=>{l.mn=null;l.c=null;draw()}]);it.push(['Eliminar asociación',()=>deleteElement('card',l.id),1]);menu(x,y,it)}
  /* Un clic en la cardinalidad o en el tipo de la relación abre su menú (antes la cardinalidad giraba entre 1, N y M) */
  document.getElementById('cv').addEventListener('click',e=>{const q=e.target.closest('.rtp');if(q){e.stopImmediatePropagation();typeMenu(q.dataset.rid,e.clientX,e.clientY);return}
   const t=e.target.closest('[data-k=card]');if(!t)return;e.stopImmediatePropagation();cardMenu(t,e.clientX,e.clientY)},true);

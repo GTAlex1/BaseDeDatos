@@ -7,8 +7,8 @@
 
  /* Copia del lienzo con los estilos escritos en cada elemento, para que se vea igual fuera de la web. */
  function construir(){
-  const cv=document.getElementById('cv'),raiz=document.documentElement,tema=raiz.getAttribute('data-theme'),sel=[...cv.querySelectorAll('.sel')];
-  raiz.setAttribute('data-theme','light');sel.forEach(n=>n.classList.remove('sel'));
+  const cv=document.getElementById('cv'),raiz=document.documentElement,tema=raiz.getAttribute('data-theme'),sel=[...cv.querySelectorAll('.sel,.kbd-picked')].map(n=>[n,n.classList.contains('sel'),n.classList.contains('kbd-picked')]);
+  raiz.setAttribute('data-theme','light');sel.forEach(([n])=>n.classList.remove('sel','kbd-picked'));
   try{
    const b=cv.getBBox();if(!(b.width>0&&b.height>0))return null;
    const x=Math.floor(b.x-PAD),y=Math.floor(b.y-PAD),w=Math.ceil(b.width+2*PAD),h=Math.ceil(b.height+2*PAD);
@@ -26,7 +26,7 @@
    return{svg:'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(copia),w,h,fondo}
   }finally{
    if(tema===null)raiz.removeAttribute('data-theme');else raiz.setAttribute('data-theme',tema);
-   sel.forEach(n=>n.classList.add('sel'))}}
+   sel.forEach(([n,s,k])=>{if(s)n.classList.add('sel');if(k)n.classList.add('kbd-picked')})}}
 
  const bajar=(blob,nom)=>{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nom;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 

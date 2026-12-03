@@ -6,12 +6,12 @@ Web: https://gtalex1.github.io/BaseDeDatos/
 
 ## Qué se puede hacer
 
-- Dibujar diagramas **entidad-relación**: entidades, relaciones, atributos (clave, alternativa, simple, opcional y multivalor), cardinalidades y notas. «Multivalor opcional» combina el círculo doble con `(0,n)`; al convertirlo a relacional, la ausencia de valores se representa sin filas en la tabla auxiliar.
+- Dibujar diagramas **entidad-relación**: entidades, relaciones, atributos (clave, alternativa, simple, opcional y multivalor), cardinalidades y notas. En un atributo de tipo «Multivalor», marca «Opcional» para combinar el círculo doble con `(0,n)`. Al convertirlo a relacional, la ausencia de valores se representa sin filas en la tabla auxiliar.
 - Dibujar el **esquema relacional**: tablas, campos, tipos, claves PK/FK/UQ y flechas 1:1, 1:N y N:M.
 - Generar el relacional a partir del ER (nivel de ayuda «Automático»).
 - Trabajar con cuatro niveles de ayuda: Práctica, Verificar, Pistas y Automático.
 - Trabajar la pestaña de **normalización**.
-- Deshacer y rehacer (Ctrl+Z / Ctrl+Y).
+- Selecciona un elemento del lienzo y pulsa **F2** para renombrarlo o **Supr** para eliminarlo. Puedes deshacer y rehacer con Ctrl+Z / Ctrl+Y.
 - **Zoom y desplazamiento** del lienzo: Ctrl + rueda o pellizco para el zoom, rueda o arrastrar un hueco para mover la vista, y botones para acercar, alejar y ajustar.
 - **Exportar e importar** el diagrama completo en JSON.
 - Generar **SQL** (`CREATE TABLE` y claves foráneas) desde el esquema relacional.
