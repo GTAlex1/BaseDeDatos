@@ -58,5 +58,13 @@ function buildRel(E){
    else{fk(x,y,'11',false,a.mn);x.rows.push(...at)}}
   else{const c=mk(r.name.toUpperCase(),[]);L.forEach(l=>fk(c,m[l.e],'1N',mn.length?mx(l.c)!='1':true));c.rows.push(...at)}});
  return{tabs:T,arrows:A}}
-function gen(){S.rel=buildRel(S.er);S.tab='rel';draw()}
+function gen(){
+ const old=S.rel,next=buildRel(S.er);
+ if(old.notes?.length)next.notes=old.notes.map(n=>{
+  const name=old.tabs.find(t=>t.id===n.t)?.name;
+  const matches=name?next.tabs.filter(t=>t.name===name):[];
+  return {...n,t:matches.length===1?matches[0].id:null};
+ });
+ S.rel=next;S.tab='rel';draw()
+}
 if(typeof module!=='undefined')module.exports={buildRel};

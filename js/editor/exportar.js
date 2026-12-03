@@ -9,7 +9,7 @@
   $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);$('#ms').textContent='Copiado.'}catch(e){ta.select();$('#ms').textContent='Selecciona y copia manualmente.'}};
   $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>ta.value=r.result;r.readAsText(f)};
   $('#ap').onclick=()=>{try{const j=JSON.parse(ta.value),E=j.er,R=j.rel;if(!E||!R||!Array.isArray(E.ents)||!Array.isArray(E.rels)||!Array.isArray(E.links)||!Array.isArray(R.tabs)||!Array.isArray(R.arrows))throw 0;
-   E.notes=Array.isArray(E.notes)?E.notes:[];S.er=E;S.rel=R;S.exc=Array.isArray(j.exc)?j.exc:[];
+   E.notes=Array.isArray(E.notes)?E.notes:[];R.notes=Array.isArray(R.notes)?R.notes:[];S.er=E;S.rel=R;S.exc=Array.isArray(j.exc)?j.exc:[];
    if(j.norm&&typeof j.norm=='object')S.norm=Object.assign({},ND,j.norm);
    S.sel=null;d.style.display='none';draw(true);NF.forEach(([id,f])=>{const e=document.getElementById(id);if(e&&S.norm)e.value=S.norm[f]});snap()}
    catch(e){$('#ms').textContent='El archivo no tiene el formato esperado.'}}}

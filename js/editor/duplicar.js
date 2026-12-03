@@ -30,10 +30,10 @@
   if(source.view!==S.tab)return false;
   const {k,id}=source,E=S.er,R=S.rel,value=structuredClone(source.value);let at=NaN,newId=value.id;
   if(['ent','rel','tbl','note'].includes(k)){
-   const list=k==='ent'?E.ents:k==='rel'?E.rels:k==='note'?E.notes:R.tabs;
+   const list=k==='ent'?E.ents:k==='rel'?E.rels:k==='note'?(S.tab==='rel'?(R.notes??=[]):E.notes):R.tabs;
    if(k!=='note')value.name=copyName(value.name,(k==='tbl'?list:E.ents.concat(E.rels)).map(n=>n.name));
    shift(value,list);newId=value.id;
-   if(k==='note'&&value.t&&!find('ent',value.t)&&!find('rel',value.t))value.t=null;
+   if(k==='note'&&value.t&&!(S.tab==='rel'?tab(value.t):find('ent',value.t)||find('rel',value.t)))value.t=null;
    if(k==='tbl')value.rows.forEach(row=>row.k=row.k.filter(flag=>flag!=='FK'));
    list.push(value);
   }else if(k==='attr'||k==='rattr'){

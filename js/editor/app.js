@@ -8,7 +8,12 @@ function el(t,a,p,tx){const e=document.createElementNS(X,t);for(const k in a)e.s
 const LV=[['practice','Práctica'],['verify','Verificar'],['hints','Pistas'],['auto','Automático']],TB=[['er','Entidad-relación'],['rel','Relacional'],['norm','Normalización']];
 const AT=[['attr','Atributo simple'],['multi','Multivalor']];
 const AK=[['key','Clave primaria'],['alt','Clave alternativa'],...AT];
-const find=(k,id)=>k=='ent'?S.er.ents.find(n=>n.id==id):k=='rel'?S.er.rels.find(n=>n.id==id):k=='note'?S.er.notes.find(n=>n.id==id):S.rel.tabs.find(n=>n.id==id);
+const canvasNotes=()=>S.tab==='rel'?(S.rel.notes||[]):S.er.notes;
+const find=(k,id)=>k=='ent'?S.er.ents.find(n=>n.id==id):k=='rel'?S.er.rels.find(n=>n.id==id):k=='note'?canvasNotes().find(n=>n.id==id):S.rel.tabs.find(n=>n.id==id);
+function addNote(x,y,attached=null){
+ const area=S.tab==='rel'?S.rel:S.er;
+ ask('Texto de la nota','',text=>{(area.notes??=[]).push({id:uid(),x,y,text,t:attached});draw()});
+}
 const spot=n=>({x:Math.round(VB.x+$('#cw').clientWidth/2/VB.k+((n*47)%200)-100),y:Math.round(VB.y+$('#cw').clientHeight/2/VB.k+((n*61)%160)-100)});
 function ask(t,v,cb,limit){const d=$('#dlg');d.innerHTML='<div class="box"><p class="lbl" id="at"></p><input id="ai"><div class="row"><button class="btn" id="c">Cancelar</button><button class="btn pri" id="o">Aceptar</button></div></div>';d.style.display='flex';$('#at').textContent=t;const i=$('#ai');if(limit)i.maxLength=limit;i.value=v;i.focus();i.select();const ok=()=>{const x=i.value.trim();if(limit&&x.length>limit){i.setCustomValidity('Usa como máximo '+limit+' caracteres.');i.reportValidity();i.setCustomValidity('');return}d.style.display='none';if(x)cb(x)};$('#o').onclick=ok;$('#c').onclick=()=>d.style.display='none';i.onkeydown=e=>{if(e.key=='Enter')ok();if(e.key=='Escape')d.style.display='none'}}
 const askNombre=(label,value,save)=>ask(label,value,save,48);
@@ -138,9 +143,13 @@ function drawER(g){const E=S.er,by={};E.ents.concat(E.rels).forEach(n=>by[n.id]=
  E.links.forEach(l=>{const a=by[l.e],b=by[l.r];if(!a||!b)return;const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,t=Math.min(86,d/2-20);
   const c=el('g',{'data-k':'card','data-id':l.id,class:'hit',transform:`translate(${a.x+dx/d*t} ${a.y+dy/d*t})`},g);
   el('rect',{x:-17,y:-12,width:34,height:24,rx:12,class:'cd'+(l.c?'':' ph')},c);el('text',{class:'ct','text-anchor':'middle',y:5},c,l.c||'?')});
- E.notes.forEach(n=>{const ls=wrap(n.text,26),q=el('g',{'data-k':'note','data-id':n.id,class:'nd'},g);
-  el('rect',{x:n.x,y:n.y,width:190,height:ls.length*16+16,rx:4,class:'nt'},q);ls.forEach((s,i)=>el('text',{x:n.x+10,y:n.y+22+i*16,class:'nl'},q,s))});
+ E.notes.forEach(n=>drawNote(g,n));
  if(!E.ents.length&&!E.rels.length)el('text',{x:40,y:60},g,'Empieza con «Entidad» en la barra. Clic derecho sobre un elemento para añadir atributos o asociarlo.')}
+function drawNote(g,n){
+ const ls=wrap(n.text,26),q=el('g',{'data-k':'note','data-id':n.id,class:'nd'},g);
+ el('rect',{x:n.x,y:n.y,width:190,height:ls.length*16+16,rx:4,class:'nt'},q);
+ ls.forEach((s,i)=>el('text',{x:n.x+10,y:n.y+22+i*16,class:'nl'},q,s));
+}
 // Deja dos distintivos por línea y comparte la altura con los extremos de las flechas.
 const KEY_COLS=2,BADGE_STEP_Y=20;
 const rowHeight=r=>26+BADGE_STEP_Y*(Math.max(1,Math.ceil((r?.k?.length||0)/KEY_COLS))-1);
@@ -154,6 +163,10 @@ function drawREL(g){const R=S.rel;
   el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},q);el('path',{d,class:'ar'+(a.ty?'':' ph')},q);el('circle',{cx:sx,cy:sy,r:3.5,class:'fl'},q);
   if(a.ty){sym(q,ex,ey,ed,a.ty=='NM'?'many':'one',c);sym(q,sx,sy,sd,a.ty=='11'?'one':'many',c)}
   else{el('path',{d:`M${ex} ${ey}l${-ed*9} -5v10z`,fill:'var(--ac)'},q);const p=el('g',{transform:`translate(${mx} ${(sy+ey)/2})`},q);el('rect',{x:-17,y:-12,width:34,height:24,rx:12,class:'cd ph'},p);el('text',{class:'ct','text-anchor':'middle',y:5},p,'?')}});
+ (R.notes||[]).forEach(n=>{
+  const t=tab(n.t);
+  if(t)el('line',{x1:n.x+95,y1:n.y+20,x2:t.x+W/2,y2:t.y+15,class:'ln','stroke-dasharray':'4 3'},g);
+ });
  R.tabs.forEach(t=>{let y=t.y+52;const H=52+rowsHeight(t.rows)+26,q=el('g',{},g);el('rect',{x:t.x,y:t.y,width:W,height:H,rx:6,class:'tb'},q);
   const h=el('g',{'data-k':'tbl','data-id':t.id,class:'hit nd'+(S.sel==t.id?' sel':'')},q);el('rect',{x:t.x,y:t.y,width:W,height:30,rx:6,class:'th'},h);textoAjustado({x:t.x+12,y:t.y+20,class:'b'},h,t.name,W-24);
   const column={name:12,type:98,key:188};
@@ -179,12 +192,14 @@ function drawREL(g){const R=S.rel;
    }
    y+=height;
   });
-  el('text',{x:t.x+12,y:y+17,fill:'var(--ac)','data-k':'addrow','data-id':t.id,class:'hit'},q,'+ campo')})}
+  el('text',{x:t.x+12,y:y+17,fill:'var(--ac)','data-k':'addrow','data-id':t.id,class:'hit'},q,'+ campo')});
+ (R.notes||[]).forEach(n=>drawNote(g,n));
+}
 function drawNorm(g){['Normalización: próximamente.','Aquí irán las dependencias funcionales, las claves candidatas y las formas normales.'].forEach((s,i)=>el('text',{x:40,y:60+i*24},g,s))}
 function draw(r){const g=$('#cv');g.innerHTML='';({er:drawER,rel:drawREL,norm:drawNorm})[S.tab](g);
  $('#tabs').innerHTML=TB.map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${S.tab==k?'on':''}">${n}</button>`).join('');
  $('#lv').innerHTML=LV.map(([k,n])=>`<button data-a="lv" data-v="${k}" class="${S.level==k?'on':''}">${n}</button>`).join('');
- $('#bar').innerHTML='<button class="btn" data-a="undo">Deshacer</button><button class="btn" data-a="redo">Rehacer</button>'+(S.tab=='er'?'<button class="btn" data-a="ent">+ Entidad</button><button class="btn" data-a="rel">+ Relación</button><button class="btn" data-a="note">+ Nota</button>':S.tab=='rel'?'<button class="btn" data-a="tbl">+ Tabla</button>':'')+(S.level=='auto'&&S.tab!='norm'?'<button class="btn pri" data-a="gen">Generar relacional desde el ER</button>':'')+'<span class="mu">'+(S.tab=='rel'?'Arrastra desde el punto de la FK y suelta en la fila PK. F2: renombrar · Supr: eliminar.':S.tab=='er'?'Clic derecho para más opciones. F2: renombrar · Supr: eliminar.':'')+'</span>';
+ $('#bar').innerHTML='<button class="btn" data-a="undo">Deshacer</button><button class="btn" data-a="redo">Rehacer</button>'+(S.tab=='er'?'<button class="btn" data-a="ent">+ Entidad</button><button class="btn" data-a="rel">+ Relación</button><button class="btn" data-a="note">+ Nota</button>':S.tab=='rel'?'<button class="btn" data-a="tbl">+ Tabla</button><button class="btn" data-a="note">+ Nota</button>':'')+(S.level=='auto'&&S.tab!='norm'?'<button class="btn pri" data-a="gen">Generar relacional desde el ER</button>':'')+'<span class="mu">'+(S.tab=='rel'?'Arrastra desde el punto de la FK y suelta en la fila PK. F2: renombrar · Supr: eliminar.':S.tab=='er'?'Clic derecho para más opciones. F2: renombrar · Supr: eliminar.':'')+'</span>';
  paintSelection();side();save();if(!r&&!D)snap()}
 function checks(){const o=[],E=S.er,R=S.rel;
  if(S.tab=='er'){E.ents.forEach(e=>{const k=e.attrs.some(a=>a.k=='key');o.push([k,e.name+(k?': tiene clave primaria':': falta la clave primaria'),'Añade un atributo de tipo clave primaria (círculo negro).'])});
@@ -227,7 +242,7 @@ function lookupPick(k,id,i){
  if(S.tab==='rel'){
   if(k==='ncell')return tab(id)?.rows[i];
   if(k==='arrow')return S.rel.arrows.find(a=>a.id==id);
-  if(k==='tbl')return tab(id);
+  if(k==='tbl'||k==='note')return find(k,id);
  }
 }
 function pickedElement(t){
@@ -333,9 +348,9 @@ function deleteElement(k,id,i){
   if(k==='ent')E.ents=E.ents.filter(a=>a.id!=id);else E.rels=E.rels.filter(a=>a.id!=id);
   E.links=E.links.filter(l=>l[k==='ent'?'e':'r']!=id);E.notes=E.notes.filter(a=>a.t!=id);
  }else if(k==='attr'||k==='rattr')find(k==='attr'?'ent':'rel',id).attrs.splice(i,1);
- else if(k==='note')E.notes=E.notes.filter(a=>a.id!=id);
+ else if(k==='note'){const area=S.tab==='rel'?R:E;area.notes=canvasNotes().filter(a=>a.id!=id)}
  else if(k==='card')E.links=E.links.filter(a=>a.id!=id);
- else if(k==='tbl'){R.tabs=R.tabs.filter(a=>a.id!=id);R.arrows=R.arrows.filter(a=>a.f[0]!=id&&a.t[0]!=id)}
+ else if(k==='tbl'){R.tabs=R.tabs.filter(a=>a.id!=id);R.arrows=R.arrows.filter(a=>a.f[0]!=id&&a.t[0]!=id);for(const n of R.notes||[])if(n.t==id)n.t=null}
  else if(k==='ncell'){
   const tb=tab(id);tb.rows.splice(i,1);
   if(tb.uniqueGroups)tb.uniqueGroups=tb.uniqueGroups.filter(g=>!g.includes(i)).map(g=>g.map(j=>j>i?j-1:j));
@@ -348,7 +363,10 @@ cv.addEventListener('dblclick',e=>{const t=(document.elementFromPoint(e.clientX,
 cv.addEventListener('contextmenu',e=>{e.preventDefault();const t=e.target.closest('[data-k]');if(t)ctx(t,e.clientX,e.clientY)});
 function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=S.rel,it=[],del=(label='Eliminar')=>it.push([label,()=>deleteElement(pickKind(k),id,i),1]);let title='';
  const rn=()=>it.push(['Renombrar',()=>renameElement(pickKind(k),id,i),false,{icon:'✎'}]);
- const nt=tg=>it.push(['Añadir nota',()=>ask('Texto de la nota','',v=>{const p=find(tg.k,tg.id);E.notes.push({id:uid(),x:p.x+90,y:p.y+(tg.k=='ent'?150:60),text:v,t:tg.id});draw()}),false,{icon:'▤'}]);
+ const nt=tg=>it.push(['Añadir nota',()=>{
+  const p=find(tg.k,tg.id);
+  if(p)addNote(p.x+(tg.k==='tbl'?W+40:90),p.y+(tg.k==='ent'?150:60),tg.id);
+ },false,{icon:'▤'}]);
  if(k=='ent'||k=='rel'){
   const n=find(k,id),isEntity=k==='ent',special=isEntity?'weak':'ident';
   title=(isEntity?'Entidad · ':'Relación · ')+n.name;
@@ -371,7 +389,7 @@ function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=
  }
  else if(k=='note'){it.push(['Editar texto',()=>renameElement(k,id,i)]);del()}
  else if(k=='card'){const l=E.links.find(a=>a.id==id);['1','N','M'].forEach(c=>it.push([(l.c==c?'✓ ':'')+'Cardinalidad '+c,()=>{l.c=c;draw()}]));it.push(['Sin elegir',()=>{l.c=null;draw()}]);del('Eliminar asociación')}
- else if(k=='tbl'){rn();del()}
+ else if(k=='tbl'){rn();nt({k,id});del()}
  else if(k=='ncell'||k=='tcell'||k=='kcell'){const tb=tab(id),r=tb.rows[i];if(k=='kcell')[['PK','Clave primaria'],['FK','Clave foránea'],['UQ','Clave alternativa'],...(!r.k.includes('PK')?[['NULL','Atributo opcional'],['NN','Atributo obligatorio']]:[])].forEach(([c,nm])=>it.push([(r.k.includes(c)?'✓ ':'')+nm+' ('+c+')',()=>{r.k=r.k.includes(c)?r.k.filter(z=>z!=c):r.k.filter(z=>!((c==='PK'||c==='NN')&&z==='NULL'||c==='NULL'&&z==='NN')).concat(c);draw()}]));
   del('Eliminar campo')}
  else if(k=='arrow'){const a=R.arrows.find(z=>z.id==id);[['11','1:1 · uno a uno'],['1N','1:N · uno a muchos'],['NM','N:M · muchos a muchos']].forEach(([c,nm])=>it.push([(a.ty==c?'✓ ':'')+nm,()=>{a.ty=c;draw()}]));del('Eliminar flecha')}
@@ -423,11 +441,11 @@ function io(){const d=$('#dlg');d.innerHTML='<div class="box"><p class="lbl">Imp
  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);$('#ms').textContent='Copiado.'}catch(e){ta.select();$('#ms').textContent='Selecciona y copia manualmente.'}};
  $('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>ta.value=r.result;r.readAsText(f)};
  $('#ap').onclick=()=>{try{const j=JSON.parse(ta.value),E=j.er,R=j.rel;if(!E||!R||!Array.isArray(E.ents)||!Array.isArray(E.rels)||!Array.isArray(E.links)||!Array.isArray(R.tabs)||!Array.isArray(R.arrows))throw 0;E.notes=Array.isArray(E.notes)?E.notes:[];S.er=E;S.rel=R;S.exc=Array.isArray(j.exc)?j.exc:[];S.sel=null;d.style.display='none';draw()}catch(e){$('#ms').textContent='El archivo no tiene el formato esperado.'}}}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v,c=spot(S.er.ents.length+S.er.rels.length+S.rel.tabs.length);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v,c=spot(S.er.ents.length+S.er.rels.length+S.rel.tabs.length+canvasNotes().length);
  if(a=='tab'){S.tab=v;S.sel=null;picked=null;draw()}else if(a=='lv'){S.level=v;draw()}
  else if(a=='ent')askNombre('Nombre de la entidad','Entidad',n=>{S.er.ents.push({id:uid(),x:c.x,y:c.y,name:n,attrs:[]});draw()});
  else if(a=='rel')askNombre('Nombre de la relación','Relación',n=>{S.er.rels.push({id:uid(),x:c.x,y:c.y,name:n});draw()});
- else if(a=='note')ask('Texto de la nota','',n=>{S.er.notes.push({id:uid(),x:c.x,y:c.y,text:n,t:S.sel&&(find('ent',S.sel)||find('rel',S.sel))?S.sel:null});draw()});
+ else if(a=='note'&&S.tab!=='norm')addNote(c.x,c.y,S.sel&&(S.tab==='rel'?tab(S.sel):find('ent',S.sel)||find('rel',S.sel))?S.sel:null);
  else if(a=='tbl')askNombre('Nombre de la tabla','TABLA',n=>{S.rel.tabs.push({id:uid(),x:c.x-100,y:c.y-60,name:n,rows:[{n:'id',t:'INT',k:['PK']}]});draw()});
  else if(a=='gen'){if(S.rel.tabs.length)ask('Ya hay tablas. Escribe «sí» para reemplazarlas','',x=>{if(/^s[ií]/i.test(x))gen()});else gen()}
  else if(a=='undo')hist(-1);else if(a=='redo')hist(1);else if(a=='io')io();else if(a=='xd'){S.exc.splice(+v,1);draw()}
