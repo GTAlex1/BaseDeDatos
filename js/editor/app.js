@@ -154,20 +154,43 @@ function drawNote(g,n){
 const KEY_COLS=2,BADGE_STEP_Y=20;
 const rowHeight=r=>26+BADGE_STEP_Y*(Math.max(1,Math.ceil((r?.k?.length||0)/KEY_COLS))-1);
 const rowsHeight=rows=>rows.reduce((h,r)=>h+rowHeight(r),0);
+const tableHeight=t=>52+rowsHeight(t.rows)+26;
 const rowY=(t,i)=>t.y+52+rowsHeight(t.rows.slice(0,i))+rowHeight(t.rows[i])/2,tab=id=>S.rel.tabs.find(t=>t.id==id);
 function sym(g,x,y,d,k,c){const p=k=='one'?`M${x+d*9} ${y-7}v14M${x+d*14} ${y-7}v14`:`M${x+d*14} ${y}L${x} ${y-7}M${x+d*14} ${y}L${x} ${y+7}`;el('path',{d:p,fill:'none',stroke:c,'stroke-width':1.8},g)}
+function relArrowGeometry(a){
+ const f=tab(a.f[0]),t=tab(a.t[0]);if(!f||!t)return null;
+ const sy=rowY(f,a.f[1]),ey=rowY(t,a.t[1]);
+ let sd=1,ed=-1;
+ if(f===t){
+  const sx=f.x+W,pad=50,right=sx+pad,r=9;
+  if(sy===ey){
+   // La misma fila sale por la derecha y vuelve por la izquierda: los símbolos no se pisan.
+   const ex=f.x,left=ex-pad,by=f.y+tableHeight(f)+34;
+   const d=`M${sx} ${sy}H${right-r}Q${right} ${sy} ${right} ${sy+r}V${by-r}Q${right} ${by} ${right-r} ${by}H${left+r}Q${left} ${by} ${left} ${by-r}V${ey+r}Q${left} ${ey} ${left+r} ${ey}H${ex}`;
+   return {f,t,sd,ed,sx,ex,sy,ey,d,mx:f.x+W/2,my:by};
+  }
+  const dir=Math.sign(ey-sy),ex=sx;ed=1;
+  const d=`M${sx} ${sy}H${right-r}Q${right} ${sy} ${right} ${sy+dir*r}V${ey-dir*r}Q${right} ${ey} ${right-r} ${ey}H${ex}`;
+  return {f,t,sd,ed,sx,ex,sy,ey,d,mx:right,my:(sy+ey)/2};
+ }
+ if(t.x+W+30<=f.x){sd=-1;ed=1}else if(f.x+W+30>t.x){ed=1}
+ const sx=sd>0?f.x+W:f.x,ex=ed>0?t.x+W:t.x;
+ const mx=sd!==ed?(sx+ex)/2:Math.max(sx,ex)+34;
+ return {f,t,sd,ed,sx,ex,sy,ey,mx,my:(sy+ey)/2,d:`M${sx} ${sy}H${mx}V${ey}H${ex}`};
+}
 function drawREL(g){const R=S.rel;
- R.arrows.forEach(a=>{const f=tab(a.f[0]),t=tab(a.t[0]);if(!f||!t)return;let sd=1,ed=-1;if(f.x+W+30<=t.x){}else if(t.x+W+30<=f.x){sd=-1;ed=1}else{sd=1;ed=1}
-  const sx=sd>0?f.x+W:f.x,ex=ed>0?t.x+W:t.x,sy=rowY(f,a.f[1]),ey=rowY(t,a.t[1]),mx=sd!=ed?(sx+ex)/2:(sd>0?Math.max(sx,ex):Math.min(sx,ex))+sd*34;
-  const q=el('g',{'data-k':'arrow','data-id':a.id,class:'hit'},g),c=a.ty?'var(--ac)':'var(--ac)',d=`M${sx} ${sy}H${mx}V${ey}H${ex}`;
+ R.arrows.forEach(a=>{
+  const o=relArrowGeometry(a);if(!o)return;
+  const {sd,ed,sx,ex,sy,ey,d,mx,my}=o,q=el('g',{'data-k':'arrow','data-id':a.id,class:'hit'},g),c='var(--ac)';
   el('path',{d,fill:'none',stroke:'transparent','stroke-width':14},q);el('path',{d,class:'ar'+(a.ty?'':' ph')},q);el('circle',{cx:sx,cy:sy,r:3.5,class:'fl'},q);
   if(a.ty){sym(q,ex,ey,ed,a.ty=='NM'?'many':'one',c);sym(q,sx,sy,sd,a.ty=='11'?'one':'many',c)}
-  else{el('path',{d:`M${ex} ${ey}l${-ed*9} -5v10z`,fill:'var(--ac)'},q);const p=el('g',{transform:`translate(${mx} ${(sy+ey)/2})`},q);el('rect',{x:-17,y:-12,width:34,height:24,rx:12,class:'cd ph'},p);el('text',{class:'ct','text-anchor':'middle',y:5},p,'?')}});
+  else{el('path',{d:`M${ex} ${ey}l${-ed*9} -5v10z`,fill:c},q);const p=el('g',{transform:`translate(${mx} ${my})`},q);el('rect',{x:-17,y:-12,width:34,height:24,rx:12,class:'cd ph'},p);el('text',{class:'ct','text-anchor':'middle',y:5},p,'?')}
+ });
  (R.notes||[]).forEach(n=>{
   const t=tab(n.t);
   if(t)el('line',{x1:n.x+95,y1:n.y+20,x2:t.x+W/2,y2:t.y+15,class:'ln','stroke-dasharray':'4 3'},g);
  });
- R.tabs.forEach(t=>{let y=t.y+52;const H=52+rowsHeight(t.rows)+26,q=el('g',{},g);el('rect',{x:t.x,y:t.y,width:W,height:H,rx:6,class:'tb'},q);
+ R.tabs.forEach(t=>{let y=t.y+52;const H=tableHeight(t),q=el('g',{},g);el('rect',{x:t.x,y:t.y,width:W,height:H,rx:6,class:'tb'},q);
   const h=el('g',{'data-k':'tbl','data-id':t.id,class:'hit nd'+(S.sel==t.id?' sel':'')},q);el('rect',{x:t.x,y:t.y,width:W,height:30,rx:6,class:'th'},h);textoAjustado({x:t.x+12,y:t.y+20,class:'b'},h,t.name,W-24);
   const column={name:12,type:98,key:188};
   el('rect',{x:t.x+1,y:t.y+30,width:W-2,height:22,fill:'var(--bg)'},q);[['Campo',column.name],['Tipo',column.type],['Clave',column.key]].forEach(([s,o])=>el('text',{x:t.x+o,y:t.y+45,class:'cn'},q,s));

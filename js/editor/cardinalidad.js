@@ -8,19 +8,17 @@
  /* Relacional: extremos de cada flecha. Las flechas antiguas (solo con tipo) se interpretan como FK (0,N) → PK (1,1), 1:1 como (1,1)–(1,1) y N:M como (0,N)–(0,N) */
  const ends=a=>{if(a.fm&&a.fc&&a.tm&&a.tc)return{f:[a.fm,mx(a.fc)],t:[a.tm,mx(a.tc)]};if(!a.ty)return null;return a.ty=='11'?{f:['1','1'],t:['1','1']}:a.ty=='NM'?{f:['0','N'],t:['0','N']}:{f:['0','N'],t:['1','1']}};
  const raw=a=>ends(a)||{f:a.fm&&a.fc?[a.fm,mx(a.fc)]:null,t:a.tm&&a.tc?[a.tm,mx(a.tc)]:null};
- const geo=a=>{const f=tab(a.f[0]),t=tab(a.t[0]);if(!f||!t)return null;let sd=1,ed=-1;if(f.x+W+30<=t.x){}else if(t.x+W+30<=f.x){sd=-1;ed=1}else{sd=1;ed=1}
-  return{f,t,sd,ed,sx:sd>0?f.x+W:f.x,ex:ed>0?t.x+W:t.x,sy:rowY(f,a.f[1]),ey:rowY(t,a.t[1])}};
  /* Zona del máximo: barra (1) o pata de gallo (N) junto a la tabla; más allá, el mínimo: barra (1) o círculo (0) */
  const endSym=(g,x,y,d,mn,c)=>{const P=k=>x+d*k;let p=c=='1'?`M${P(7)} ${y-7}v14`:`M${P(14)} ${y}L${x} ${y-7}M${P(14)} ${y}L${x} ${y+7}`;if(mn=='1')p+=`M${P(22)} ${y-7}v14`;
   el('path',{d:p,fill:'none',stroke:'var(--ac)','stroke-width':1.8},g);if(mn=='0')el('circle',{cx:P(23),cy:y,r:4.5,fill:'var(--bg)',stroke:'var(--ac)','stroke-width':1.8},g)};
  /* Se quita el puntito blanco del origen de la flecha; los símbolos de cada extremo se redibujan con (mín,máx) */
  const arrows=cv=>cv.querySelectorAll('[data-k=arrow]').forEach(q=>{q.querySelectorAll('circle').forEach(c=>c.remove());
-  const a=S.rel.arrows.find(z=>z.id==q.dataset.id),o=a&&geo(a);if(!o)return;const e=raw(a);if(!e.f&&!e.t)return;
+  const a=S.rel.arrows.find(z=>z.id==q.dataset.id),o=a&&relArrowGeometry(a);if(!o)return;const e=raw(a);if(!e.f&&!e.t)return;
   q.querySelectorAll('path[stroke-width="1.8"]').forEach(p=>p.remove());
   if(e.f)endSym(q,o.sx,o.sy,o.sd,e.f[0],e.f[1]);if(e.t)endSym(q,o.ex,o.ey,o.ed,e.t[0],e.t[1])});
  /* Ofrecer ambos extremos siempre: no depende de la posición, el zoom ni el giro de la flecha. */
  function arrowMenu(t,x,y){
-  const a=S.rel.arrows.find(z=>z.id==t.dataset.id),o=a&&geo(a);if(!o)return;
+  const a=S.rel.arrows.find(z=>z.id==t.dataset.id),o=a&&relArrowGeometry(a);if(!o)return;
   const cur=raw(a),base=prac()?cur:{f:cur.f||['0','N'],t:cur.t||['1','1']};
   const label=pair=>pair?'('+pair[0]+','+extremo(pair[1])+')':'Sin elegir';
   const options=side=>PR.map(([mn,c,nm])=>[
