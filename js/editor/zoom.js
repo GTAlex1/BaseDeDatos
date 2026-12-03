@@ -8,6 +8,25 @@
  cw.appendChild(ctl);
  const lbl=ctl.querySelector('#zlbl');
 
+ // Cada pestaña tiene su propio encuadre. Cambiarlo no modifica el esquema ni el historial.
+ const view=window.DDBView,empty=()=>({x:0,y:0,k:1});
+ let active=S.tab,timer=null;
+ const restore=tab=>Object.assign(VB,view?.readCamera(tab)||empty());
+ const flush=()=>{clearTimeout(timer);timer=null;view?.saveCamera(active,VB)};
+ function changeView(){aplicar();clearTimeout(timer);timer=setTimeout(flush,150)}
+ restore(active);
+ addEventListener('pagehide',()=>{if(timer!==null)flush()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer!==null)flush()});
+ const previousDraw=draw;
+ draw=function(...args){
+  if(S.tab===active)return previousDraw(...args);
+  flush();active=S.tab;restore(active);view?.saveTab(active);
+  const result=previousDraw(...args);
+  aplicar();
+  return result;
+ };
+
+
  /* Pasa la vista (VB) al SVG y mueve también los puntos del fondo para que acompañen al dibujo. */
  function aplicar(){
   const r=cv.getBoundingClientRect(),c=cw.getBoundingClientRect(),w=r.width||1,h=r.height||1;
@@ -34,14 +53,14 @@
   else if(a=='out')zoomEn(.8,r.width/2,r.height/2);
   else if(a=='reset')zoomEn(1/VB.k,r.width/2,r.height/2);
   else ajustar();
-  aplicar()});
+  changeView()});
 
  cv.addEventListener('wheel',e=>{
   e.preventDefault();
   const r=cv.getBoundingClientRect(),m=e.deltaMode==1?16:1;
   if(e.ctrlKey||e.metaKey)zoomEn(Math.exp(-Math.max(-30,Math.min(30,e.deltaY*m))*.01),e.clientX-r.left,e.clientY-r.top);
   else{VB.x+=e.deltaX*m/VB.k;VB.y+=e.deltaY*m/VB.k}
-  aplicar()},{passive:false});
+  changeView()},{passive:false});
 
  /* Mover la vista: arrastrar con un dedo o el ratón sobre un hueco. Con dos dedos, pellizco. */
  cv.addEventListener('pointerdown',e=>{
@@ -57,9 +76,9 @@
   P.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&P.size===2){
    const[a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,x=(a.x+b.x)/2,y=(a.y+b.y)/2,r=cv.getBoundingClientRect();
-   VB.x-=(x-pinch.x)/VB.k;VB.y-=(y-pinch.y)/VB.k;zoomEn(d/pinch.d,x-r.left,y-r.top);pinch={d,x,y};aplicar()}
+   VB.x-=(x-pinch.x)/VB.k;VB.y-=(y-pinch.y)/VB.k;zoomEn(d/pinch.d,x-r.left,y-r.top);pinch={d,x,y};changeView()}
   else if(pan){
-   VB.x-=(e.clientX-pan.x)/VB.k;VB.y-=(e.clientY-pan.y)/VB.k;pan={x:e.clientX,y:e.clientY};aplicar()}});
+   VB.x-=(e.clientX-pan.x)/VB.k;VB.y-=(e.clientY-pan.y)/VB.k;pan={x:e.clientX,y:e.clientY};changeView()}});
  const fin=e=>{
   if(!P.delete(e.pointerId))return;
   if(P.size<2)pinch=null;
