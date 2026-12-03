@@ -2,7 +2,7 @@
 
 Editor web para estudiar bases de datos: **entidad-relación**, **esquema relacional** y **normalización** en un mismo sitio, sin instalar nada.
 
-Web: https://gtalex1.github.io/BaseDeDatos/
+Web: https://gtalex1.github.io/BaseDeDatos/ · [Guía visual](https://gtalex1.github.io/BaseDeDatos/ayuda.html)
 
 ## Qué se puede hacer
 

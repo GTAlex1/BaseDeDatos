@@ -1,6 +1,6 @@
 /* Carga el diagrama pedido en la URL, arranca el editor (app.js) y lo guarda solo. */
 (async()=>{
- const q=s=>document.querySelector(s),id=new URLSearchParams(location.search).get('id');
+ const q=s=>document.querySelector(s),params=new URLSearchParams(location.search),id=params.get('id');
  if(!id){location.replace('index.html');return}
  await DB.ready;
  let doc=null;try{doc=await DB.get(id)}catch(e){}
@@ -35,5 +35,6 @@
  await add('js/editor/erext.js');
  await add('js/editor/lienzo.js');
  await add('js/editor/zoom.js');
+ if(params.get('fit')==='1')q('[data-z=fit]')?.click();
  last=cur();ok();setInterval(flush,1200);
 })();
