@@ -1,5 +1,15 @@
 /* Pantalla de normalización */
 #nrm{position:absolute;inset:0;overflow:auto;background:var(--cv);padding:76px 24px 40px;display:none;z-index:1}
+/* La franja del desplazamiento usa el mismo fondo que el panel en ambos temas. */
+#nrm{scrollbar-color:var(--mu) var(--cv);scrollbar-width:thin}
+@supports not (scrollbar-color: auto){
+ @media (forced-colors:none){
+  #nrm::-webkit-scrollbar{width:10px;height:10px}
+  #nrm::-webkit-scrollbar-track{background:var(--cv)}
+  #nrm::-webkit-scrollbar-thumb{background:var(--mu);border:2px solid var(--cv);border-radius:8px}
+ }
+}
+@media (forced-colors:active){#nrm{scrollbar-color:auto;scrollbar-width:auto}}
 .nw{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .nw h2{margin:0;font:700 22px Inter,sans-serif}
 .nb{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sd)}
