@@ -172,16 +172,19 @@ function drawREL(g){const R=S.rel;
     const label=el('text',{x:x+13,y:top+12,'text-anchor':'middle',class:'kt'},kc,k);
     if(label.getComputedTextLength()>22){label.setAttribute('textLength',22);label.setAttribute('lengthAdjust','spacingAndGlyphs')}
    });
-   if(r.k.includes('FK'))el('circle',{cx:t.x+W,cy,r:6,class:'fl','data-k':'fkh','data-id':t.id,'data-i':i,style:'cursor:crosshair'},q);
+   if(r.k.includes('FK')){
+    const handle=el('g',{'data-k':'fkh','data-id':t.id,'data-i':i,class:'fk-handle'},q);
+    el('rect',{x:t.x+W-5,y:cy-11,width:22,height:22,fill:'transparent'},handle);
+    el('circle',{cx:t.x+W,cy,r:6,class:'fl'},handle);
+   }
    y+=height;
   });
   el('text',{x:t.x+12,y:y+17,fill:'var(--ac)','data-k':'addrow','data-id':t.id,class:'hit'},q,'+ campo')})}
 function drawNorm(g){['Normalización: próximamente.','Aquí irán las dependencias funcionales, las claves candidatas y las formas normales.'].forEach((s,i)=>el('text',{x:40,y:60+i*24},g,s))}
 function draw(r){const g=$('#cv');g.innerHTML='';({er:drawER,rel:drawREL,norm:drawNorm})[S.tab](g);
- if(D&&D.m=='fk'&&D.xy){const f=tab(D.tid);el('line',{x1:f.x+W,y1:rowY(f,D.ri),x2:D.xy[0],y2:D.xy[1],class:'ar ph'},g)}
  $('#tabs').innerHTML=TB.map(([k,n])=>`<button data-a="tab" data-v="${k}" class="${S.tab==k?'on':''}">${n}</button>`).join('');
  $('#lv').innerHTML=LV.map(([k,n])=>`<button data-a="lv" data-v="${k}" class="${S.level==k?'on':''}">${n}</button>`).join('');
- $('#bar').innerHTML='<button class="btn" data-a="undo">Deshacer</button><button class="btn" data-a="redo">Rehacer</button>'+(S.tab=='er'?'<button class="btn" data-a="ent">+ Entidad</button><button class="btn" data-a="rel">+ Relación</button><button class="btn" data-a="note">+ Nota</button>':S.tab=='rel'?'<button class="btn" data-a="tbl">+ Tabla</button>':'')+(S.level=='auto'&&S.tab!='norm'?'<button class="btn pri" data-a="gen">Generar relacional desde el ER</button>':'')+'<span class="mu">'+(S.tab=='rel'?'Arrastra desde una FK hasta su PK. F2: renombrar · Supr: eliminar.':S.tab=='er'?'Clic derecho para más opciones. F2: renombrar · Supr: eliminar.':'')+'</span>';
+ $('#bar').innerHTML='<button class="btn" data-a="undo">Deshacer</button><button class="btn" data-a="redo">Rehacer</button>'+(S.tab=='er'?'<button class="btn" data-a="ent">+ Entidad</button><button class="btn" data-a="rel">+ Relación</button><button class="btn" data-a="note">+ Nota</button>':S.tab=='rel'?'<button class="btn" data-a="tbl">+ Tabla</button>':'')+(S.level=='auto'&&S.tab!='norm'?'<button class="btn pri" data-a="gen">Generar relacional desde el ER</button>':'')+'<span class="mu">'+(S.tab=='rel'?'Arrastra desde el punto de la FK y suelta en la fila PK. F2: renombrar · Supr: eliminar.':S.tab=='er'?'Clic derecho para más opciones. F2: renombrar · Supr: eliminar.':'')+'</span>';
  paintSelection();side();save();if(!r&&!D)snap()}
 function checks(){const o=[],E=S.er,R=S.rel;
  if(S.tab=='er'){E.ents.forEach(e=>{const k=e.attrs.some(a=>a.k=='key');o.push([k,e.name+(k?': tiene clave primaria':': falta la clave primaria'),'Añade un atributo de tipo clave primaria (círculo negro).'])});
@@ -256,15 +259,62 @@ document.addEventListener('keydown',e=>{
  if(e.key==='F2'&&!['ent','rel','attr','rattr','note','tbl','ncell'].includes(k))return;
  e.preventDefault();closeMenu();action(k,id,i);
 });
-cv.addEventListener('pointerdown',e=>{if(e.button)return;const t=e.target.closest('[data-k]');if(!t){if(S.sel){S.sel=null;draw()}return}
- const k=t.dataset.k,id=t.dataset.id;clearTimeout(LP);if(e.pointerType!='mouse')LP=setTimeout(()=>{D=null;ctx(t,e.clientX,e.clientY)},550);
- if(k=='fkh'){D={m:'fk',tid:id,ri:+t.dataset.i,moved:0};cv.setPointerCapture(e.pointerId);return}
+function fkDrop(e,d){
+ const x=e.clientX,y=e.clientY,hit=document.elementFromPoint(x,y);
+ if(!hit||!cv.contains(hit))return null;
+ const row=hit.closest('[data-i]'),other=hit.closest('[data-k]');
+ const valid=(id,i)=>{
+  const t=tab(id);
+  return t?.rows[i]?.k.includes('PK')&&!(id===d.tid&&i===d.ri)&&
+   !S.rel.arrows.some(a=>a.f[0]===d.tid&&a.f[1]===d.ri&&a.t[0]===id&&a.t[1]===i);
+ };
+ // Una fila concreta gana siempre. Una que no sea PK no atrae a otra por accidente.
+ if(row){const id=row.dataset.id,i=+row.dataset.i;return valid(id,i)?{id,i}:null}
+ if(other&&other.dataset.k!=='arrow')return null;
+ const touch=e.pointerType==='touch',side=touch?35:25,end=touch?12:8;
+ let best=null,dist=Infinity;
+ for(const r of cv.querySelectorAll('.kbd-row')){
+  const id=r.dataset.id,i=+r.dataset.i;
+  if(!valid(id,i))continue;
+  const b=r.getBoundingClientRect(),dx=Math.max(b.left-x,x-b.right,0),dy=Math.max(b.top-y,y-b.bottom,0);
+  const score=Math.hypot(dx,dy*2);
+  if(dx<=side&&dy<=end&&score<dist){best={id,i};dist=score}
+ }
+ return best;
+}
+function fkPreview(e,d){
+ const target=fkDrop(e,d),f=tab(d.tid);
+ if(!f)return;
+ if(!d.line?.isConnected)d.line=el('line',{x1:f.x+W,y1:rowY(f,d.ri),class:'ar ph fk-preview','pointer-events':'none'},cv);
+ d.highlight?.classList.remove('fk-target');d.highlight=null;
+ const [x,y]=pt(e),t=target&&tab(target.id);
+ if(t){
+  d.highlight=[...cv.querySelectorAll('.kbd-row')].find(r=>r.dataset.id===target.id&&+r.dataset.i===target.i);
+  d.highlight?.classList.add('fk-target');
+ }
+ d.line.setAttribute('x2',t?(x<t.x+W/2?t.x:t.x+W):x);
+ d.line.setAttribute('y2',t?rowY(t,target.i):y);
+}
+function clearFkPreview(d){d.line?.remove();d.highlight?.classList.remove('fk-target')}
+
+cv.addEventListener('pointerdown',e=>{if(e.button||D?.m==='fk')return;const t=e.target.closest('[data-k]');if(!t){if(S.sel){S.sel=null;draw()}return}
+ const k=t.dataset.k,id=t.dataset.id;clearTimeout(LP);
+ if(k=='fkh'){D={m:'fk',tid:id,ri:+t.dataset.i,sx:e.clientX,sy:e.clientY,pointer:e.pointerId,moved:0};cv.setPointerCapture(e.pointerId);return}
+ if(e.pointerType!='mouse')LP=setTimeout(()=>{D=null;ctx(t,e.clientX,e.clientY)},550);
  if(['ent','rel','note','tbl'].includes(k)){const n=find(k,id);D={m:'mv',n,sx:e.clientX,sy:e.clientY,ox:n.x,oy:n.y,moved:0};S.sel=id;cv.setPointerCapture(e.pointerId);draw()}});
-cv.addEventListener('pointermove',e=>{if(!D)return;D.moved=Math.max(D.moved,Math.hypot(e.clientX-(D.sx||e.clientX),e.clientY-(D.sy||e.clientY)));if(D.moved>6)clearTimeout(LP);
- if(D.m=='mv'){D.n.x=D.ox+(e.clientX-D.sx)/VB.k;D.n.y=D.oy+(e.clientY-D.sy)/VB.k;draw()}else{D.xy=pt(e);D.moved=9;clearTimeout(LP);draw()}});
-cv.addEventListener('pointerup',e=>{clearTimeout(LP);if(!D)return;const d=D;D=null;J=d.moved>5;setTimeout(()=>J=false,0);
- if(d.m=='fk'){const c=document.elementFromPoint(e.clientX,e.clientY),t=c&&c.closest('[data-i]');
-  if(t&&t.dataset.k!='fkh'){const tt=tab(t.dataset.id),ri=+t.dataset.i;if(tt&&tt.rows[ri]&&tt.rows[ri].k.includes('PK')&&!(tt.id==d.tid&&ri==d.ri)&&!S.rel.arrows.some(a=>a.f[0]==d.tid&&a.f[1]==d.ri&&a.t[0]==tt.id&&a.t[1]==ri))S.rel.arrows.push({id:uid(),f:[d.tid,d.ri],t:[tt.id,ri],ty:null})}}draw()});
+cv.addEventListener('pointermove',e=>{if(!D||D.m==='fk'&&D.pointer!==e.pointerId)return;D.moved=Math.max(D.moved,Math.hypot(e.clientX-D.sx,e.clientY-D.sy));if(D.moved>6)clearTimeout(LP);
+ if(D.m=='mv'){D.n.x=D.ox+(e.clientX-D.sx)/VB.k;D.n.y=D.oy+(e.clientY-D.sy)/VB.k;draw()}
+ else if(D.moved>4)fkPreview(e,D)});
+cv.addEventListener('pointerup',e=>{clearTimeout(LP);if(!D||D.m==='fk'&&D.pointer!==e.pointerId)return;const d=D;D=null;J=d.moved>(d.m==='fk'?4:5);setTimeout(()=>J=false,0);
+ if(d.m==='fk'){
+  const target=J?fkDrop(e,d):null;clearFkPreview(d);
+  if(target)S.rel.arrows.push({id:uid(),f:[d.tid,d.ri],t:[target.id,target.i],ty:null});
+ }
+ draw();
+});
+function cancelFk(e){if(D?.m==='fk'&&D.pointer===e.pointerId){clearFkPreview(D);D=null}}
+cv.addEventListener('pointercancel',cancelFk);
+cv.addEventListener('lostpointercapture',cancelFk);
 cv.addEventListener('click',e=>{if(J)return;const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i;
  if(k=='card'){const l=S.er.links.find(x=>x.id==id),o=[null,'1','N','M'];l.c=o[(o.indexOf(l.c)+1)%4];draw()}
  else if(k=='tcell'){const r=tab(id).rows[i];ask('Tipo de dato',r.t,v=>{r.t=v;draw()})}
