@@ -383,6 +383,22 @@ function deleteElement(k,id,i){
 }
 cv.addEventListener('dblclick',e=>{const t=(document.elementFromPoint(e.clientX,e.clientY)||e.target).closest('[data-k]');if(!t||!['ent','rel','tbl','attr','rattr','ncell','note'].includes(t.dataset.k))return;
  renameElement(t.dataset.k,t.dataset.id,+t.dataset.i)});
+// Usa las coordenadas del diagrama, no las del cursor ni las de la pantalla.
+function associationTargets(origin,targets,preferLeft){
+ return targets.map(node=>{
+  const dx=node.x-origin.x,dy=node.y-origin.y;
+  // Un 8 % de ventaja en horizontal desempata sin adelantar a entidades lejanas.
+  return {node,score:Math.hypot(dx,dy)*(preferLeft&&dx<0 ? .92 : 1),dx,dy};
+ }).sort((a,b)=>a.score-b.score||a.dx-b.dx||a.dy-b.dy).map(entry=>entry.node);
+}
+function readingOrder(items,point){
+ const positions=items.map((item,index)=>{const {x,y}=point(item);return {item,index,x,y}});
+ const span=k=>positions.reduce(([lo,hi],p)=>[Math.min(lo,p[k]),Math.max(hi,p[k])],[Infinity,-Infinity]);
+ const [x0,x1]=span('x'),[y0,y1]=span('y'),horizontal=x1-x0>=y1-y0;
+ const [main,cross]=horizontal?['x','y']:['y','x'];
+ return positions.sort((a,b)=>a[main]-b[main]||a[cross]-b[cross]||a.index-b.index).map(p=>p.item);
+}
+let relationCardinalityMenu=null;
 cv.addEventListener('contextmenu',e=>{e.preventDefault();const t=e.target.closest('[data-k]');if(t)ctx(t,e.clientX,e.clientY)});
 function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=S.rel,it=[],del=(label='Eliminar')=>it.push([label,()=>deleteElement(pickKind(k),id,i),1]);let title='';
  const rn=()=>it.push(['Renombrar',()=>renameElement(pickKind(k),id,i),false,{icon:'✎'}]);
@@ -394,12 +410,14 @@ function ctx(t,x,y){const k=t.dataset.k,id=t.dataset.id,i=+t.dataset.i,E=S.er,R=
   const n=find(k,id),isEntity=k==='ent',special=isEntity?'weak':'ident';
   title=(isEntity?'Entidad · ':'Relación · ')+n.name;
   it.push(addAttribute(n,isEntity?AK:AT));
-  const links=(isEntity?E.rels:E.ents).flatMap(target=>{
+  const links=associationTargets(n,isEntity?E.rels:E.ents,!isEntity).flatMap(target=>{
    const e=isEntity?id:target.id,r=isEntity?target.id:id,count=E.links.filter(l=>l.e===e&&l.r===r).length;
    if(count>=2)return[];
    return [[target.name,()=>{E.links.push({id:uid(),e,r,c:null});draw()},false,{detail:count?'Segunda asociación · reflexiva':undefined}]];
   });
   if(links.length)it.push(['Asociar con',links,false,{icon:'↔'}]);
+  const cardinalities=!isEntity&&relationCardinalityMenu?.(n);
+  if(cardinalities?.length)it.push(['Cardinalidades',cardinalities,false,{icon:'↔'}]);
   rn(n);nt({k,id});
   const flag=isEntity?'Entidad débil':'Relación identificadora';
   it.push([(n[special]?'✓ ':'')+flag,()=>{n[special]=!n[special];draw()},false,{icon:'◇',detail:n[special]?'Activada · pulsa para quitarla':undefined}]);

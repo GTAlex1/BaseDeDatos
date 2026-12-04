@@ -34,28 +34,62 @@
    'Extremo '+kind+' · '+table.name,options(side),false,
    {detail:label(cur[side])+(table.rows[index]?' · '+table.rows[index].n:'')}
   ];
-  menu(x,y,[
-   entry('f','FK',o.f,a.f[1]),
-   entry('t','PK',o.t,a.t[1]),
-   ['Eliminar flecha',()=>deleteElement('arrow',a.id),1]
-  ],'Cardinalidad de la flecha');
+  const ordered=readingOrder([
+   {item:entry('f','FK',o.f,a.f[1]),table:o.f,x:o.sx,y:o.sy},
+   {item:entry('t','PK',o.t,a.t[1]),table:o.t,x:o.ex,y:o.ey}
+  ],end=>o.f===o.t?end:end.table);
+  menu(x,y,[...ordered.map(end=>end.item),['Eliminar flecha',()=>deleteElement('arrow',a.id),1]],'Cardinalidad de la flecha');
  }
- /* Tipo de la relación sobre el rombo: automático, salvo en Práctica, donde sale ? y se elige a mano */
- function typeMenu(id,x,y){const r=S.er.rels.find(z=>z.id==id);if(!r)return;
-  const it=[['1:1','uno a uno'],['1:N','uno a muchos'],['N:M','muchos a muchos']].map(([k,nm])=>[(r.k==k?'✓ ':'')+k+' · '+nm,()=>{r.k=k;draw()}]);
-  it.push(['Sin elegir',()=>{r.k=null;draw()}]);menu(x,y,it)}
+ // La posición solo ordena el menú: nunca permuta los enlaces ni sus roles guardados.
+ relationCardinalityMenu=r=>{
+  const E=S.er,entities=new Map(E.ents.map(e=>[e.id,e])),participants=E.links
+   .filter(l=>l.r===r.id&&entities.has(l.e)).map(l=>({l,e:entities.get(l.e)}));
+  const counts=new Map();
+  for(const {e} of participants)counts.set(e.id,(counts.get(e.id)||0)+1);
+  const badges=new Map([...cv.querySelectorAll('g[data-k=card]')].map(g=>[g.dataset.id,g]));
+  const ordered=readingOrder(participants,({l,e})=>{
+   if(counts.get(e.id)===1)return e;
+   const svgTransform=badges.get(l.id)?.transform.baseVal;
+   const shift=svgTransform?.numberOfItems?svgTransform.getItem(0).matrix:null;
+   return shift?{x:shift.e,y:shift.f}:e;
+  });
+  const roles=new Map();
+  // Numeración estable para las dos participaciones sin rol de una reflexiva.
+  const numbers=new Map(participants.map(({l,e})=>{
+   const n=(roles.get(e.id)||0)+1;roles.set(e.id,n);return [l.id,n];
+  }));
+  return ordered.map(({l,e})=>[
+   e.name+(l.rol?' · '+l.rol:counts.get(e.id)>1?' · Participación '+numbers.get(l.id):''),
+   cardOptions(l),false,{detail:l.mn&&l.c?lab(l):'Sin elegir'}
+  ]);
+ };
+ /* Tipo automático, salvo en Práctica; el menú también permite elegir cada participación. */
+ function typeMenu(id,x,y){
+  const r=S.er.rels.find(z=>z.id==id);if(!r)return;
+  const it=[];
+  if(prac()){
+   it.push({heading:'Tipo de relación'},...[
+    ['1:1','uno a uno'],['1:N','uno a muchos'],['N:M','muchos a muchos']
+   ].map(([k,nm])=>[(r.k==k?'✓ ':'')+k+' · '+nm,()=>{r.k=k;draw()}]),
+   ['Sin elegir',()=>{r.k=null;draw()}]);
+  }
+  const ends=relationCardinalityMenu(r);
+  if(ends.length)it.push({heading:'Cardinalidades por entidad'},...ends);
+  if(it.length)menu(x,y,it,'Cardinalidad · '+r.name);
+ }
  const dr=draw;
  draw=function(x){dr(x);const E=S.er,cv=document.getElementById('cv');if(S.tab=='rel'){arrows(cv);return}if(S.tab!='er')return;const pr=prac();
   cv.querySelectorAll('g[data-k=card]').forEach(g=>{const l=E.links.find(z=>z.id==g.dataset.id);if(!l)return;const rc=g.querySelector('rect');rc.setAttribute('x',-27);rc.setAttribute('width',54);rc.classList.toggle('ph',!(l.c&&l.mn));g.querySelector('text').textContent=lab(l)});
-  E.rels.forEach(r=>{const t=pr?(r.k||'?'):kind(E,r);if(!t)return;const n=el('text',{x:r.x,y:r.y-42,'text-anchor':'middle',class:pr?'ct rtp':'ct','data-rid':r.id,style:'font-weight:700'+(pr?';cursor:pointer':'')},cv,t);if(pr&&!r.k)n.style.opacity='.6'})};
- function cardMenu(t,x,y){const E=S.er,l=E.links.find(z=>z.id==t.dataset.id);if(!l)return;
+  E.rels.forEach(r=>{const t=pr?(r.k||'?'):kind(E,r);if(!t)return;const n=el('text',{x:r.x,y:r.y-42,'text-anchor':'middle',class:'ct rtp','data-k':'er-type','data-id':r.id,style:'font-weight:700;cursor:pointer'},cv,t);if(pr&&!r.k)n.style.opacity='.6'})};
+ function cardOptions(l){
   const it=PR.map(([mn,c,nm])=>[(l.mn==mn&&mx(l.c)==c?'✓ ':'')+'('+mn+','+extremo(c)+') · '+nm,()=>{l.mn=mn;l.c=c;draw()}]);
   it.push(['Rol: '+(l.rol||'sin nombre'),()=>ask('Rol de esta participación (por ejemplo, jefe)',l.rol||'',v=>{l.rol=v;draw()})]);if(l.rol)it.push(['Quitar rol',()=>{l.rol=null;draw()}]);
-  it.push(['Sin elegir',()=>{l.mn=null;l.c=null;draw()}]);it.push(['Eliminar asociación',()=>deleteElement('card',l.id),1]);menu(x,y,it)}
+  it.push(['Sin elegir',()=>{l.mn=null;l.c=null;draw()}]);it.push(['Eliminar asociación',()=>deleteElement('card',l.id),1]);return it}
+ function cardMenu(t,x,y){const l=S.er.links.find(z=>z.id==t.dataset.id);if(l)menu(x,y,cardOptions(l))}
  /* Un clic en la cardinalidad o en el tipo de la relación abre su menú (antes la cardinalidad giraba entre 1, N y M) */
- document.getElementById('cv').addEventListener('click',e=>{const q=e.target.closest('.rtp');if(q){e.stopImmediatePropagation();typeMenu(q.dataset.rid,e.clientX,e.clientY);return}
+ document.getElementById('cv').addEventListener('click',e=>{const q=e.target.closest('.rtp');if(q){e.stopImmediatePropagation();typeMenu(q.dataset.id,e.clientX,e.clientY);return}
   const t=e.target.closest('[data-k=card]');if(!t)return;e.stopImmediatePropagation();cardMenu(t,e.clientX,e.clientY)},true);
- const ctx0=ctx;ctx=function(t,x,y){if(t.dataset.k=='card')return cardMenu(t,x,y);if(t.dataset.k=='arrow')return arrowMenu(t,x,y);ctx0(t,x,y)};
+ const ctx0=ctx;ctx=function(t,x,y){if(t.dataset.k=='er-type')return typeMenu(t.dataset.id,x,y);if(t.dataset.k=='card')return cardMenu(t,x,y);if(t.dataset.k=='arrow')return arrowMenu(t,x,y);ctx0(t,x,y)};
  const ck=checks;checks=function(){const o=ck();if(S.tab=='er')S.er.links.forEach(l=>{const e=S.er.ents.find(x=>x.id==l.e),r=S.er.rels.find(x=>x.id==l.r);if(e&&r&&l.c&&!l.mn)o.push([false,e.name+'–'+r.name+': falta el mínimo','Pulsa la cardinalidad y elige (0,…) o (1,…).'])});return o};
  /* Las tablas generadas nacen en y=30, justo bajo la barra flotante: se bajan y el cambio cuenta como un solo paso del historial */
  const gen0=gen;gen=function(){const s0=H[HI];gen0();if(S.tab!='rel'||!S.rel.tabs.length)return;if(H[HI]!==s0&&H.length>1){H.pop();HI=H.length-1}S.rel.tabs.forEach(t=>{t.y+=80});draw()};
