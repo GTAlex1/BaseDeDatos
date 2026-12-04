@@ -67,3 +67,20 @@ y abre http://localhost:8000. Con VS Code también sirve la extensión Live Serv
 ## Ideas pendientes
 
 Las sugerencias y los fallos se apuntan en la pestaña **Issues** del repositorio.
+
+## Pruebas del editor
+
+La web no necesita Node para funcionar. Para ejecutar las pruebas con Node 24:
+
+```sh
+npm ci
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+[Playwright](https://playwright.dev/docs/ci) abre el editor real con un diagrama de prueba
+guardado localmente y sin llamadas a Supabase. Comprueba el orden por cercanía al asociar
+y que, al mover las entidades de horizontal a vertical, las cardinalidades se muestran en
+el nuevo orden sin intercambiar sus valores. GitHub Actions ejecuta estas pruebas cuando
+cambia el editor.
