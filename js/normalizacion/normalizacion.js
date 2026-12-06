@@ -3,10 +3,13 @@
  const g=id=>document.getElementById(id),set=a=>'{'+a.join(', ')+'}',LB=['1FN','2FN','3FN','FNBC'];
  const EJ={name:'PRESTAMO',attrs:'id_socio, ISBN, fecha, nombre_socio, titulo',fds:'id_socio -> nombre_socio\nISBN -> titulo'};
  S.norm=Object.assign({name:'R',attrs:'',fds:'',keys:'',nfs:'',dec:'',cl:''},S.norm||{});
- function parse(){const n=S.norm,U=[...new Set(NZ.sp(n.attrs))],F=[],bad=new Set();
-  n.fds.split('\n').forEach(l=>{const m=l.split(/->|→/);if(m.length==2){const L=NZ.sp(m[0]),R=NZ.sp(m[1]);if(L.length&&R.length){F.push([L,R]);L.concat(R).forEach(a=>{if(!U.includes(a))bad.add(a)})}}});
-  let err='';if(!U.length)err='Escribe los atributos de la relación.';else if(bad.size)err='Atributos que no están en la relación: '+[...bad].join(', ')+'.';
-  return{U,F,err}}
+ function parse(){const n=S.norm,U=[...new Set(NZ.sp(n.attrs))],known=new Set(U);
+  const {F,invalid}=NZ.parseDependencies(n.fds);
+  const bad=new Set(F.flat(2).filter(a=>!known.has(a)));
+  const lines=invalid.slice(0,8).join(', ')+(invalid.length>8?' y '+(invalid.length-8)+' más':'');
+  const depError=invalid.length?(invalid.length===1?'Línea ':'Líneas ')+lines+': escribe una dependencia con el formato A -> B.':
+   U.length&&bad.size?'Atributos que no están en la relación: '+[...bad].join(', ')+'.':'';
+  return{U,F,depError,err:depError||(!U.length?'Escribe los atributos de la relación.':'')}}
  const decOf=U=>S.norm.dec.split('\n').map(l=>{const m=l.match(/\(([^)]*)\)/);return NZ.sp(m?m[1]:l)}).filter(r=>r.length);
  const workerUrl=new URL('normalizacion-worker.js',document.currentScript.src);
  workerUrl.search=new URL(document.currentScript.src).search;
@@ -92,7 +95,7 @@
  function build(o){
   o.innerHTML=`<div class="nw"><h2>Normalización</h2>
 <div class="nb"><label>Nombre de la relación<input id="nn" maxlength="60"></label><label>Atributos (separados por comas)<input id="na" placeholder="A, B, C, D"></label>
-<label>Dependencias funcionales (una por línea)<textarea id="nd0" spellcheck="false" placeholder="A, B -> C"></textarea></label><div><button class="btn" id="nej">Cargar un ejemplo</button></div></div>
+<label>Dependencias funcionales (una por línea)<textarea id="nd0" spellcheck="false" placeholder="A, B -> C" aria-describedby="nfd-error"></textarea></label><p class="nfd-error" id="nfd-error" role="status" hidden></p><div><button class="btn" id="nej">Cargar un ejemplo</button></div></div>
 <div class="nb" id="nans"><h3>Tu respuesta</h3><label>Claves candidatas (separa con ; )<input id="nk" placeholder="A,B ; C"></label>
 <label>Forma normal de la relación<select id="nfs"><option value="">Elige…</option>${LB.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></label>
 <label>Descomposición (una relación por línea)<textarea id="nd" spellcheck="false" placeholder="R1(A, B)"></textarea></label></div>
@@ -103,17 +106,20 @@
   g('nej').onclick=()=>{Object.assign(S.norm,EJ,{keys:'',nfs:'',dec:'',cl:''});['nn','na','nd0','nk','nfs','nd','nc'].forEach((id,i)=>{g(id).value=S.norm[['name','attrs','fds','keys','nfs','dec','cl'][i]]});save();calc()}}
  function renderAnalysis(){
   if(S.tab!=='norm')return;
-  const {U,err}=parse(),L=S.level,r=g('nr');
+  const {U,err,depError}=parse(),L=S.level,r=g('nr');
   if(L==='practice')r.innerHTML='<p class="mu">Modo práctica: aquí no se comprueba nada. Resuélvelo tú.</p>';
   else if(L==='auto'){
    const content=!err&&analysis?.info?solution(U,analysis):'';
-   const status=err||(!analysis?.done||analysis?.error?messageFor(analysis):'');
+   const status=depError?'':err||(!analysis?.done||analysis?.error?messageFor(analysis):'');
    r.innerHTML=content+(status?'<p class="mu" role="status">'+esc(status)+'</p>':'');
   }else r.innerHTML='';
   side();
  }
  function calc(){
-  const p=parse(),L=S.level;
+  const p=parse(),L=S.level,field=g('nd0'),error=g('nfd-error');
+  field.setAttribute('aria-invalid',p.depError?'true':'false');
+  if(error.textContent!==p.depError)error.textContent=p.depError;
+  error.hidden=!p.depError;
   g('nans').style.display=L==='verify'||L==='hints'?'':'none';
   g('ncw').style.display=L==='practice'?'none':'';
   if(L==='practice'||p.err){stopWork();analysis=null}

@@ -24,3 +24,7 @@
 .tg.ok{background:var(--okb);color:var(--ok)}
 .tg.no{background:var(--wnb);color:var(--wn)}
 @media(max-width:860px){#nrm{padding:16px}}
+
+/* Errores de dependencias junto al campo, también al ocultar el panel lateral en móvil. */
+#nrm .nfd-error{background:var(--wnb);color:var(--wn);border-inline-start:3px solid currentColor;border-radius:6px;padding:8px 10px;overflow-wrap:anywhere;line-height:1.45}
+#nd0[aria-invalid=true]{border-color:var(--wn)}

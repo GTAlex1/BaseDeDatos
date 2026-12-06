@@ -1,6 +1,19 @@
 /* Normalización: algoritmos puros (sin DOM). */
 const NZ=(()=>{
  const sp=s=>String(s).split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);
+ // Devuelve todas las líneas con un error de sintaxis para no calcular con dependencias incompletas.
+ const parseDependencies=(text)=>{
+  const F=[],invalid=[];
+  String(text).split(/\r?\n/).forEach((line,i)=>{
+   if(!line.trim())return;
+   const sides=line.split(/(?<!-)->|→/);
+   if(sides.length!==2||sides.some(s=>/[<>=⇒↔]/.test(s))){invalid.push(i+1);return}
+   const [L,R]=sides.map(sp);
+   if(!L.length||!R.length){invalid.push(i+1);return}
+   F.push([L,R]);
+  });
+  return {F,invalid};
+ };
  let budget=Infinity;
  const setBudget=n=>{budget=n};
  const tick=()=>{if(--budget<0)throw new Error('presupuesto')};
@@ -87,5 +100,5 @@ const NZ=(()=>{
  const preserved=(F,D)=>sing(F).every(([l,[a]])=>{const Z=new Set(l);let ch=true;
   while(ch){ch=false;for(const R of D){closure([...Z].filter(x=>R.includes(x)),F).forEach(x=>{if(R.includes(x)&&!Z.has(x)){Z.add(x);ch=true}})}}
   return Z.has(a)});
- return{setBudget,sp,closure,csteps,sing,keysOf,info,minCover,synth,bcnf,project,nfOf,lossless,preserved}})();
+ return{setBudget,sp,parseDependencies,closure,csteps,sing,keysOf,info,minCover,synth,bcnf,project,nfOf,lossless,preserved}})();
 if(typeof module!=='undefined')module.exports=NZ;

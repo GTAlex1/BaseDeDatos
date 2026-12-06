@@ -40,3 +40,10 @@ test('No se truncan las relaciones que superan los 31 atributos',()=>{
  assert.deepEqual(NZ.bcnf(U,F),[U]);
  assert.equal(NZ.nfOf(U,F),3);
 });
+
+
+ test('dependencias: identifica las líneas inválidas, ignora las vacías y admite ambas flechas',()=>{
+  const parsed=NZ.parseDependencies('A -> B\r\n\r\nA => C\r\nA, B → C\r\n -> C\r\nA -> \r\nA -> B -> C\r\nA B\r\nA => B -> C\r\n, -> B\r\nA-->B');
+  assert.deepEqual(parsed,{F:[[['A'],['B']],[['A','B'],['C']]],invalid:[3,5,6,7,8,9,10,11]});
+  assert.deepEqual(NZ.parseDependencies('  \n\t'),{F:[],invalid:[]});
+ });
