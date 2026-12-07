@@ -1,7 +1,12 @@
 /* Normalización: pantalla de trabajo. Usa NZ (normalizacion-core.js) y se engancha al editor de app.js. */
 (()=>{
  const g=id=>document.getElementById(id),set=a=>'{'+a.join(', ')+'}',LB=['1FN','2FN','3FN','FNBC'];
- const EJ={name:'PRESTAMO',attrs:'id_socio, ISBN, fecha, nombre_socio, titulo',fds:'id_socio -> nombre_socio\nISBN -> titulo'};
+ const EJ=[
+  {label:'Préstamo de biblioteca',name:'PRESTAMO',attrs:'id_socio, ISBN, fecha, nombre_socio, titulo',fds:'id_socio -> nombre_socio\nISBN -> titulo'},
+  {label:'Líneas de pedido',name:'LINEA_PEDIDO',attrs:'id_pedido, id_producto, cantidad, precio_acordado',fds:'id_pedido, id_producto -> cantidad, precio_acordado'},
+  {label:'Alumnos y grupos',name:'ALUMNO_GRUPO',attrs:'id_alumno, id_grupo, aula',fds:'id_alumno -> id_grupo\nid_grupo -> aula'}
+ ];
+ const normFields=[['nn','name'],['na','attrs'],['nd0','fds'],['nk','keys'],['nfs','nfs'],['nd','dec'],['nc','cl']];
  S.norm=Object.assign({name:'R',attrs:'',fds:'',keys:'',nfs:'',dec:'',cl:''},S.norm||{});
  function parse(){const n=S.norm,U=[...new Set(NZ.sp(n.attrs))],known=new Set(U);
   const {F,invalid}=NZ.parseDependencies(n.fds);
@@ -95,15 +100,24 @@
  function build(o){
   o.innerHTML=`<div class="nw"><h2>Normalización</h2>
 <div class="nb"><label>Nombre de la relación<input id="nn" maxlength="60"></label><label>Atributos (separados por comas)<input id="na" placeholder="A, B, C, D"></label>
-<label>Dependencias funcionales (una por línea)<textarea id="nd0" spellcheck="false" placeholder="A, B -> C" aria-describedby="nfd-error"></textarea></label><p class="nfd-error" id="nfd-error" role="status" hidden></p><div><button class="btn" id="nej">Cargar un ejemplo</button></div></div>
+<label>Dependencias funcionales (una por línea)<textarea id="nd0" spellcheck="false" placeholder="A, B -> C" aria-describedby="nfd-error"></textarea></label><p class="nfd-error" id="nfd-error" role="status" hidden></p><div class="nexamples"><label>Ejemplo de práctica<select id="nex">${EJ.map((e,i)=>`<option value="${i}">${e.label}</option>`).join('')}</select></label><button class="btn" id="nej">Cargar un ejemplo</button></div></div>
 <div class="nb" id="nans"><h3>Tu respuesta</h3><label>Claves candidatas (separa con ; )<input id="nk" placeholder="A,B ; C"></label>
 <label>Forma normal de la relación<select id="nfs"><option value="">Elige…</option>${LB.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></label>
 <label>Descomposición (una relación por línea)<textarea id="nd" spellcheck="false" placeholder="R1(A, B)"></textarea></label></div>
 <div class="nb" id="ncw"><h3>Calculadora de cierre</h3><label>Conjunto de atributos<input id="nc" placeholder="A, B"></label><div id="ncr"></div></div>
 <div id="nr"></div></div>`;
-  [['nn','name'],['na','attrs'],['nd0','fds'],['nk','keys'],['nfs','nfs'],['nd','dec'],['nc','cl']].forEach(([id,f])=>{const e=g(id);e.value=S.norm[f];
+  normFields.forEach(([id,f])=>{const e=g(id);e.value=S.norm[f];
    e.oninput=()=>{S.norm[f]=e.value;save();calc()}});
-  g('nej').onclick=()=>{Object.assign(S.norm,EJ,{keys:'',nfs:'',dec:'',cl:''});['nn','na','nd0','nk','nfs','nd','nc'].forEach((id,i)=>{g(id).value=S.norm[['name','attrs','fds','keys','nfs','dec','cl'][i]]});save();calc()}}
+  g('nej').onclick=()=>{
+   const example=EJ[+g('nex').value];
+   if(!example)return;
+   // Captura también lo escrito justo antes de cargar, sin esperar al debounce del historial.
+   snap();
+   const {name,attrs,fds}=example;
+   Object.assign(S.norm,{name,attrs,fds,keys:'',nfs:'',dec:'',cl:''});
+   normFields.forEach(([id,f])=>{g(id).value=S.norm[f]});
+   save();calc()
+  }}
  function renderAnalysis(){
   if(S.tab!=='norm')return;
   const {U,err,depError}=parse(),L=S.level,r=g('nr');
