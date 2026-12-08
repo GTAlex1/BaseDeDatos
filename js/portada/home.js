@@ -29,7 +29,12 @@ function render(){
  let h='<button class="card new" id="nw"><span class="plus">+</span><b>Nuevo diagrama</b><small>Empieza con un lienzo en blanco</small></button>';
  L.forEach(d=>{const u='editor.html?id='+encodeURIComponent(d.id);
   h+=`<article class="card"><a class="th" href="${esc(u)}" tabindex="-1" aria-hidden="true">${thumb(d.thumb||d.data||{})||'<span class="blank">Vacío</span>'}</a><div class="meta"><a class="tt" href="${esc(u)}">${esc(d.title)}</a><button class="kb" data-m="${esc(d.id)}" aria-label="Más opciones">⋯</button></div><div class="sub">${ago(d.updated_at)}${d.local?' · <span class="pill">Solo en este navegador</span>':''}</div></article>`});
- $('#grid').innerHTML=h;$('#empty').hidden=docs.length>0}
+ $('#grid').innerHTML=h;$('#empty').hidden=docs.length>0;
+ const noMatch=docs.length>0&&qy!==''&&L.length===0;
+ const feedback=$('#search-feedback'),clearSearch=$('#clear-search');
+ if(feedback)feedback.textContent=noMatch?'No hay diagramas que coincidan.':'';
+ if(clearSearch)clearSearch.hidden=!noMatch;
+}
 async function refresh(){try{docs=await DB.list()}catch(e){toast(e.message||'No se pudieron cargar los diagramas.');docs=[]}render()}
 function newDoc(){ask('Nombre del diagrama','Sin título',async t=>{try{const id=await DB.create(t,DB.blank());location.href='editor.html?id='+encodeURIComponent(id)}catch(e){toast(e.message)}})}
 function cardMenu(id,btn){const d=docs.find(x=>x.id==id);if(!d)return;const r=btn.getBoundingClientRect(),it=[],run=f=>async()=>{try{await f()}catch(x){toast(x.message)}refresh()};
@@ -91,6 +96,8 @@ function migrate(){try{if(localStorage.getItem('ddb-migrated'))return;localStora
  DB.create('Mi primer diagrama',{v:1,level:j.level||'verify',er:j.er,rel:j.rel,exc:j.exc||[]},true)}catch(e){}}
 $('#nw2').onclick=newDoc;$('#sg').onclick=sugDlg;$('#li2').onclick=loginDlg;
 $('#qs').oninput=e=>{qy=e.target.value.trim().toLowerCase();render()};
+const clearSearch=$('#clear-search');
+if(clearSearch)clearSearch.onclick=()=>{const search=$('#qs');search.value='';qy='';render();search.focus()};
 $('#grid').addEventListener('click',e=>{if(e.target.closest('#nw'))newDoc();const m=e.target.closest('[data-m]');if(m)cardMenu(m.dataset.m,m)});
 DB.onauth=()=>{acct();refresh()};
 (async()=>{await DB.ready;migrate();acct();refresh()})();
