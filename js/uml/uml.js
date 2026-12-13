@@ -19,8 +19,58 @@
 
  function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3000)}
  function ask(t,v,cb){const d=$('#dlg');d.innerHTML='<div class="box"><p class="lbl" id="at"></p><input id="ai" maxlength="200"><div class="row"><button class="btn" id="c">Cancelar</button><button class="btn pri" id="o">Aceptar</button></div></div>';d.style.display='flex';$('#at').textContent=t;const i=$('#ai');i.value=v||'';i.focus();i.select();const ok=()=>{const x=i.value.trim();d.style.display='none';cb(x)};$('#o').onclick=ok;$('#c').onclick=()=>d.style.display='none';i.onkeydown=e=>{if(e.key=='Enter')ok();if(e.key=='Escape')d.style.display='none'}}
- function menu(x,y,it){const m=$('#menu');m.innerHTML='';it.forEach(([t,f,c])=>{const b=document.createElement('button');b.textContent=t;if(c)b.className='dg';b.onclick=()=>{m.style.display='none';f()};m.appendChild(b)});m.style.display='block';m.style.left=Math.max(4,Math.min(x,innerWidth-215))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-Math.min(it.length*38+12,innerHeight*.7)-8))+'px'}
- document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))$('#menu').style.display='none'},true);
+ function menu(x,y,it,title=''){
+  const m=$('#menu'),screens=[];
+  const place=()=>{
+   const edge=6,b=m.getBoundingClientRect();
+   m.style.left=Math.max(edge,Math.min(x,innerWidth-b.width-edge))+'px';
+   m.style.top=Math.max(edge,Math.min(y,innerHeight-b.height-edge))+'px';
+  };
+  const focusButton=b=>{if(b){b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}};
+  const render=(items,label,active=0,back=false)=>{
+   m.replaceChildren();
+   const heading=document.createElement('div');heading.className='ctx-title';heading.textContent=label;
+   if(label)m.appendChild(heading);
+   const buttons=[];
+   const row=(text,action,{icon='',detail='',danger=false,selected=false,sub=false}={})=>{
+    const b=document.createElement('button');b.type='button';
+    if(danger)b.classList.add('dg');
+    b.disabled=!action;
+    if(selected){b.classList.add('ctx-selected');b.setAttribute('aria-current','true')}
+    const sign=document.createElement('span');sign.className='ctx-icon';sign.textContent=selected?'✓':icon;sign.setAttribute('aria-hidden','true');
+    const body=document.createElement('span');body.className='ctx-label';body.textContent=text;
+    if(detail){const hint=document.createElement('small');hint.textContent=detail;body.appendChild(hint)}
+    b.append(sign,body);
+    if(sub){const arrow=document.createElement('span');arrow.className='ctx-chevron';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');b.appendChild(arrow)}
+    b.onclick=action;m.appendChild(b);buttons.push(b);
+   };
+   if(back)row('Volver',()=>backward(),{icon:'‹'});
+   let dangerSeen=false;
+   items.forEach(item=>{
+    if(item.heading){const section=document.createElement('div');section.className='ctx-section';section.textContent=item.heading;m.appendChild(section);return}
+    const [label,action,danger,meta]=item,selected=!!meta?.selected;
+    if(danger&&!dangerSeen){const line=document.createElement('div');line.className='ctx-divider';line.setAttribute('role','separator');m.appendChild(line);dangerSeen=true}
+    const sub=Array.isArray(action),i=buttons.length;
+    row(label,sub?()=>{screens.push({items,label:heading.textContent,active:i,back});render(action,label,0,true)}:
+      action?()=>{closeMenu();action()}:null, {danger,selected,sub,icon:meta?.icon,detail:meta?.detail});
+   });
+   m.style.display='block';m.scrollTop=0;place();
+   focusButton(buttons[active]);
+   m.onkeydown=e=>{
+    const i=buttons.indexOf(document.activeElement);
+    if(e.key==='Escape'||e.key==='ArrowLeft'&&back){e.preventDefault();e.stopPropagation();backward()}
+    else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)&&buttons.length){
+     e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+     focusButton(buttons[n]);
+    }else if(e.key==='ArrowRight'&&i>=0&&buttons[i].querySelector('.ctx-chevron')){e.preventDefault();buttons[i].click()}
+   };
+  };
+  const backward=()=>{const parent=screens.pop();if(parent)render(parent.items,parent.label,parent.active,parent.back);else closeMenu()};
+  render(it,title);
+ }
+ const closeMenu=()=>{$('#menu').style.display='none'};
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))closeMenu()},true);
+ addEventListener('resize',closeMenu);
 
  /* Historial y guardado */
  const snap=()=>{const s=JSON.stringify(M);if(H[HI]===s)return;H=H.slice(0,HI+1);H.push(s);if(H.length>80)H.shift();HI=H.length-1};
@@ -62,14 +112,32 @@
  function rename(e){if(e.t=='class')return editClass(e);ask(e.t=='note'?'Texto de la nota':'Nombre',e.name,v=>{if(v){e.name=v;draw()}})}
  function del(id){if(find(id)){M.els=M.els.filter(e=>e.id!=id);M.rels=M.rels.filter(r=>r.a!=id&&r.b!=id);M.rels.forEach(r=>{if(r.ac==id)r.ac=null})}else M.rels=M.rels.filter(r=>r.id!=id);if(sel==id)sel=null;draw()}
  function listFor(a,b){return[a,b].some(e=>e&&e.t=='note')?NT:[a,b].some(e=>e&&(e.t=='actor'||e.t=='uc'))?UC:CL}
- function typeMenu(a,b,x,y){menu(x,y,listFor(a,b).map(([t,nm])=>[nm,()=>{const r={id:uid(),a:a.id,b:b.id,t,lab:'',ma:'',mb:'',ra:'',rb:''};M.rels.push(r);sel=r.id;draw()}]))}
- function relMenu(id,x,y){const r=M.rels.find(z=>z.id==id);if(!r)return;
-  const set=(k,t)=>ask(t,r[k]||'',v=>{r[k]=v;draw()}),it=listFor(find(r.a),find(r.b)).map(([t,nm])=>[(r.t==t?'✓ ':'')+nm,()=>{r.t=t;draw()}]);
-  it.push(['Etiqueta…',()=>set('lab','Etiqueta de la relación')]);
-  it.push(['Multiplicidad origen…',()=>set('ma','Multiplicidad en el origen (p. ej. 1, 0..*, 1..*)')]);it.push(['Multiplicidad destino…',()=>set('mb','Multiplicidad en el destino (p. ej. 1, 0..*, 1..*)')]);
-  it.push(['Rol origen…',()=>set('ra','Rol en el origen')]);it.push(['Rol destino…',()=>set('rb','Rol en el destino')]);
-  it.push(['Clase de asociación…',()=>{const cs=M.els.filter(e=>e.t=='class'),o=cs.map(c=>[(r.ac==c.id?'✓ ':'')+c.name,()=>{r.ac=c.id;draw()}]);if(r.ac)o.push(['Quitar la clase de asociación',()=>{r.ac=null;draw()}]);menu(x,y,o.length?o:[['(No hay clases)',()=>{}]])}]);
-  it.push(['Invertir sentido',()=>{[r.a,r.b]=[r.b,r.a];[r.ma,r.mb]=[r.mb,r.ma];[r.ra,r.rb]=[r.rb,r.ra];draw()}]);it.push(['Eliminar',()=>del(id),1]);menu(x,y,it)}
+ function typeMenu(a,b,x,y){menu(x,y,listFor(a,b).map(([t,nm])=>[nm,()=>{const r={id:uid(),a:a.id,b:b.id,t,lab:'',ma:'',mb:'',ra:'',rb:''};M.rels.push(r);sel=r.id;draw()}]),'Tipo de relación')}
+ function relMenu(id,x,y){
+  const r=M.rels.find(z=>z.id==id);if(!r)return;
+  const a=find(r.a),b=find(r.b),an=a?.name||'Elemento',bn=b?.name||'Elemento';
+  const options=listFor(a,b),current=options.find(([t])=>t===r.t)?.[1];
+  const edit=(k,title)=>()=>ask(title,r[k]||'',v=>{r[k]=v;draw()});
+  const ends=(ka,kb,name)=>[
+   ['Origen · '+an,edit(ka,name+' en el origen: '+an),false,{icon:'↤',detail:r[ka]}],
+   ['Destino · '+bn,edit(kb,name+' en el destino: '+bn),false,{icon:'↦',detail:r[kb]}],
+  ];
+  const types=options.map(([t,label])=>[label,()=>{r.t=t;draw()},false,{selected:r.t===t}]);
+  const classes=M.els.filter(e=>e.t==='class').map(c=>[
+   c.name,()=>{r.ac=c.id;draw()},false,{selected:r.ac===c.id},
+  ]);
+  if(r.ac)classes.push(['Quitar la clase de asociación',()=>{r.ac=null;draw()}]);
+  if(!classes.length)classes.push(['No hay clases en el diagrama',null]);
+  menu(x,y,[
+   ['Tipo de relación',types,false,{icon:'⇢',detail:current}],
+   ['Etiqueta…',edit('lab','Etiqueta de la relación'),false,{icon:'T'}],
+   ['Multiplicidades',ends('ma','mb','Multiplicidad'),false,{icon:'1'}],
+   ['Roles',ends('ra','rb','Rol'),false,{icon:'@'}],
+   ['Clase de asociación',classes,false,{icon:'◇',detail:find(r.ac)?.name}],
+   ['Invertir sentido',()=>{[r.a,r.b]=[r.b,r.a];[r.ma,r.mb]=[r.mb,r.ma];[r.ra,r.rb]=[r.rb,r.ra];draw()},false,{icon:'⇄'}],
+   ['Eliminar',()=>del(id),true,{icon:'×'}],
+  ],an+' → '+bn);
+ }
  function elMenu(e,x,y){const it=[];
   it.push([e.t=='class'?'Editar clase':'Renombrar',()=>rename(e)]);
   if(e.t!='sys')it.push(['Conectar desde aquí',()=>{mode=true;src=e.id;sel=e.id;draw(true)}]);
