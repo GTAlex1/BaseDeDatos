@@ -25,7 +25,7 @@
  /* Historial y guardado */
  const snap=()=>{const s=JSON.stringify(M);if(H[HI]===s)return;H=H.slice(0,HI+1);H.push(s);if(H.length>80)H.shift();HI=H.length-1};
  const hist=d=>{const i=HI+d;if(i<0||i>=H.length)return;HI=i;M=JSON.parse(H[i]);sel=null;draw(true)};
- const cur=()=>JSON.stringify({v:1,type:'uml',els:M.els,rels:M.rels}),st=t=>{$('#st').textContent=t},ok=()=>st(DB.isLocal(ID)?'Guardado en este navegador':'Guardado en la nube');
+ const pack=()=>({v:1,type:'uml',els:M.els,rels:M.rels}),cur=()=>JSON.stringify(pack()),st=t=>{$('#st').textContent=t},ok=()=>st(DB.isLocal(ID)?'Guardado en este navegador':'Guardado en la nube');
  let last=cur(),busy=false;
  async function flush(){while(busy)await new Promise(r=>setTimeout(r,50));const c=cur();if(c===last)return;busy=true;st('Guardando…');try{await DB.save(ID,$('#ttl').value.trim()||'Sin título',JSON.parse(c));last=c;ok()}catch(e){st('No se pudo guardar')}busy=false}
  $('#ttl').onchange=async()=>{const t=$('#ttl').value.trim()||'Sin título';$('#ttl').value=t;document.title=t+' · UML';st('Guardando…');try{await DB.rename(ID,t);ok()}catch(e){st('No se pudo guardar')}};
@@ -33,7 +33,7 @@
  addEventListener('pagehide',flush);
 
  function bar(){const b=(a,t,on)=>`<button class="btn${on?' on':''}" data-a="${a}">${t}</button>`;
-  $('#ubar').innerHTML=b('undo','Deshacer')+b('redo','Rehacer')+'<span class="sp"></span>'+b('class','+ Clase')+b('iface','+ Interfaz')+b('actor','+ Actor')+b('uc','+ Caso de uso')+b('sys','+ Sistema')+b('pkg','+ Paquete')+b('note','+ Nota')+'<span class="sp"></span>'+b('conn',mode?(src?'Elige el destino…':'Elige el origen…'):'Conectar',!!mode)+'<span class="sp"></span>'+b('png','PNG')+b('svg','SVG')}
+  $('#ubar').innerHTML=b('undo','Deshacer')+b('redo','Rehacer')+'<span class="sp"></span>'+b('class','+ Clase')+b('iface','+ Interfaz')+b('actor','+ Actor')+b('uc','+ Caso de uso')+b('sys','+ Sistema')+b('pkg','+ Paquete')+b('note','+ Nota')+'<span class="sp"></span>'+b('conn',mode?(src?'Elige el destino…':'Elige el origen…'):'Conectar',!!mode)+'<span class="sp"></span>'+b('io','Importar / exportar')+b('png','PNG')+b('svg','SVG')}
  function draw(r){cv.innerHTML='';const vp=el('g',{transform:`translate(${V.x} ${V.y}) scale(${V.k})`},cv);paint(M,vp,VARS,true,sel);
   const selected=find(sel);
   if(selected?.t==='sys'&&!mode){
@@ -110,21 +110,93 @@
   if(t&&(t.dataset.k=='el'||t.dataset.k=='resize')){const n=find(t.dataset.id);if(n)elMenu(n,e.clientX,e.clientY)}else if(t)relMenu(t.dataset.id,e.clientX,e.clientY)
   else if(M.els.length)menu(e.clientX,e.clientY,[['Borrar todo el diagrama',()=>ask('Escribe «sí» para borrar todo (se puede deshacer con Ctrl+Z)','',v=>{if(/^s[ií]/i.test(v)){M={els:[],rels:[]};sel=null;draw()}}),1]])});
 
+ /* JSON editable. Se valida antes de reemplazar el contenido del lienzo. */
+ const JSON_LIMIT=5*1024*1024;
+ function parseUML(raw){
+  if(new Blob([raw]).size>JSON_LIMIT)throw new Error('El archivo supera los 5 MB.');
+  const j=JSON.parse(raw);
+  if(j?.type!=='uml'||j.v!==1||!Array.isArray(j.els)||!Array.isArray(j.rels))throw 0;
+  if(j.els.length>1000||j.rels.length>2000)throw new Error('El diagrama es demasiado grande para importarlo.');
+  const ids=new Map(),used=new Set();
+  const validId=id=>typeof id==='string'&&id.length>0&&id.length<=100&&!used.has(id);
+  const pos=n=>Number.isFinite(n)&&Math.abs(n)<=1e7;
+  const dim=n=>pos(n)&&n>0;
+  const str=s=>typeof s==='string'&&s.length<=10000;
+  const lines=a=>Array.isArray(a)&&a.length<=1000&&a.every(str);
+  const els=j.els.map(e=>{
+   if(!e||!validId(e.id)||!['class','actor','uc','sys','pkg','note'].includes(e.t)||!pos(e.x)||!pos(e.y)||!str(e.name))throw 0;
+   const node={id:e.id,t:e.t,x:e.x,y:e.y,name:e.name};
+   if(box(e)){
+    if(!dim(e.w??340)||!dim(e.h??240))throw 0;
+    node.w=e.w??340;node.h=e.h??240;
+   }
+   if(e.t==='class'){
+    if(!str(e.st??'')||!lines(e.attrs??[])||!lines(e.meths??[]))throw 0;
+    node.st=e.st??'';node.attrs=e.attrs??[];node.meths=e.meths??[];
+   }
+   used.add(e.id);ids.set(e.id,e.t);
+   return node;
+  });
+  const rels=j.rels.map(r=>{
+   if(!r||!validId(r.id)||!ids.has(r.a)||!ids.has(r.b)||!['assoc','nav','dep','inh','real','agg','comp','incl','ext','note'].includes(r.t))throw 0;
+   const link={id:r.id,a:r.a,b:r.b,t:r.t};
+   for(const k of ['lab','ma','mb','ra','rb']){
+    if(!str(r[k]??''))throw 0;
+    link[k]=r[k]??'';
+   }
+   if(r.ac!=null&&ids.get(r.ac)!=='class')throw 0;
+   if(Object.hasOwn(r,'ac'))link.ac=r.ac??null;
+   used.add(r.id);return link;
+  });
+  return {els,rels};
+ }
+ function jsonDialog(){
+  const d=$('#dlg');
+  d.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="uml-io-title"><p class="lbl" id="uml-io-title">Importar / exportar UML</p><textarea id="uml-json" aria-label="JSON del diagrama UML" spellcheck="false"></textarea><input type="file" id="uml-file" aria-label="Abrir archivo JSON" accept=".json,application/json"><div class="row"><button class="btn" id="uml-copy">Copiar</button><button class="btn" id="uml-download">Descargar JSON</button><button class="btn pri" id="uml-import">Importar</button><button class="btn" id="uml-close">Cerrar</button></div><p class="mu" id="uml-msg" role="status">JSON conserva el diagrama editable. Para importarlo sin sustituir el actual, abre un UML nuevo.</p></div>';
+  d.style.display='flex';
+  const ta=$('#uml-json'),fi=$('#uml-file'),ms=$('#uml-msg'),im=$('#uml-import');
+  const close=()=>{d.style.display='none';$('#ubar [data-a="io"]').focus()};
+  ta.value=JSON.stringify(pack(),null,2);ta.focus();
+  d.querySelector('.box').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}};
+  $('#uml-close').onclick=close;
+  $('#uml-copy').onclick=async()=>{try{await navigator.clipboard.writeText(ta.value);ms.textContent='Copiado.'}catch(e){ta.focus();ta.select();ms.textContent='Selecciona y copia manualmente.'}};
+  $('#uml-download').onclick=()=>dl(new Blob([JSON.stringify(pack(),null,2)+'\n'],{type:'application/json;charset=utf-8'}),fileName()+'.json');
+  let fileVersion=0;
+  fi.onchange=async()=>{
+   const f=fi.files[0],v=++fileVersion;
+   if(!f)return;
+   im.disabled=true;
+   try{
+    if(f.size>JSON_LIMIT)throw new Error('El archivo supera los 5 MB.');
+    const raw=await f.text();
+    if(v===fileVersion){ta.value=raw;ms.textContent='Archivo cargado. Pulsa Importar para aplicarlo.'}
+   }catch(e){if(v===fileVersion)ms.textContent=f.size>JSON_LIMIT?e.message:'No se pudo leer el archivo.'}
+   finally{if(v===fileVersion){im.disabled=false;fi.value=''}}
+  };
+  im.onclick=()=>{
+   let model;try{model=parseUML(ta.value)}
+   catch(e){ms.textContent=e instanceof Error&&!(e instanceof SyntaxError)?e.message:'El archivo no tiene el formato UML esperado.';return}
+   if((M.els.length||M.rels.length)&&!confirm('¿Sustituir el contenido del UML actual? Puedes deshacerlo.'))return;
+   M=model;sel=null;mode=null;src=null;draw();close();toast('UML importado.');
+  };
+ }
+
  /* Exportar como imagen: siempre con colores claros y recortada al contenido */
  function dl(blob,nm){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+ function fileName(){return ($('#ttl').value.replace(/[\\/:*?"<>|]+/g,'').trim()||'diagrama')+'-uml'}
  function img(fmt){if(!M.els.length){toast('No hay nada que exportar.');return}
   M.els.forEach(size);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;M.els.forEach(e=>{x0=Math.min(x0,e.x);y0=Math.min(y0,e.y);x1=Math.max(x1,e.x+e.w+(M.rels.some(r=>r.a==e.id&&r.b==e.id)?60:0));y1=Math.max(y1,e.y+e.h)});
   const PAD=40,w=Math.ceil(x1-x0+2*PAD),h=Math.ceil(y1-y0+2*PAD),s=document.createElementNS(NS,'svg');
   s.setAttribute('xmlns',NS);s.setAttribute('viewBox',`${x0-PAD} ${y0-PAD} ${w} ${h}`);s.setAttribute('width',w);s.setAttribute('height',h);
   el('rect',{x:x0-PAD,y:y0-PAD,width:w,height:h,fill:'#FBFBFD'},s);paint(M,s,LIGHT,false);
-  const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(s),nm=($('#ttl').value.replace(/[\\/:*?"<>|]+/g,'').trim()||'diagrama')+'-uml';
+  const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(s),nm=fileName();
   if(fmt=='svg'){dl(new Blob([xml],{type:'image/svg+xml'}),nm+'.svg');return}
   const k=Math.max(1,Math.min(2,Math.sqrt(16e6/(w*h)))),im=new Image(),u=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}));
   im.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d');g.fillStyle='#FBFBFD';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b&&dl(b,nm+'.png'),'image/png')};
   im.onerror=()=>{URL.revokeObjectURL(u);toast('No se pudo crear el PNG. Prueba con el SVG.')};im.src=u}
 
  $('#ubar').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a=='undo')hist(-1);else if(a=='redo')hist(1);else if(a=='png'||a=='svg')img(a);
+  if(a=='undo')hist(-1);else if(a=='redo')hist(1);else if(a=='png'||a=='svg')img(a);else if(a=='io')jsonDialog();
   else if(a=='conn'){mode=mode?null:true;src=null;draw(true)}
   else if(a=='class'){editClass(addEl('class','Clase',{st:'',attrs:[],meths:[]}))}
   else if(a=='iface'){editClass(addEl('class','Interfaz',{st:'interface',attrs:[],meths:[]}))}
